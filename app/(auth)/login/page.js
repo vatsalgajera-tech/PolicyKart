@@ -55,6 +55,7 @@ export default function LoginPage() {
     <div
       className="min-h-screen flex flex-col"
       style={{
+        fontSize: "17px",
         backgroundColor: "#f4f7f9",
         backgroundImage:
           "radial-gradient(circle at 12% 18%, rgba(15, 118, 110, 0.08) 0%, transparent 45%), radial-gradient(circle at 88% 82%, rgba(14, 165, 233, 0.08) 0%, transparent 45%)",
