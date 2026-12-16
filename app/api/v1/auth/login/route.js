@@ -52,7 +52,7 @@ export async function POST(request) {
             pending: "Your account is awaiting admin verification.",
             rejected: `Your registration was rejected. ${user.status_reason || ""}`.trim(),
             suspended: `Your account is suspended due to suspicious activity in your account. ${user.status_reason || ""}`.trim(),
-        }[user.agent_status] || "Your account cannot log in.";
+        }[user.agent_status] || "Your account cannot lopug in.";
         return fail(msg, 403);
     }
 

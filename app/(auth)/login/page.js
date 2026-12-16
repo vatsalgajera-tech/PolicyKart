@@ -53,8 +53,8 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-md bg-white rounded-xl shadow p-8">
-        <h1 className="text-2xl font-bold text-center">PolicyKart</h1>
-        <p className="text-center text-gray-500 mb-6">Insured with Trust!</p>
+        <h1 className="text-2xl font-bold text-center">Sign in to PolicyKart</h1>
+        <p className="text-center text-gray-500 mb-6 text-sm">Access your Admin, Verified Agent, or Policyholder account.</p>
 
         <div className="grid grid-cols-3 gap-2 mb-6">
           {/* Map through ROLES and create a button for each role */}
