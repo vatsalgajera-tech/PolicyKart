@@ -1,5 +1,4 @@
 import { requireRole } from "@/lib/auth";
-import LogoutButton from "@/components/ui/LogoutButton";
 import AdminSidebar from "@/components/layout/AdminSidebar";
 
 export default async function AdminLayout({ children }) {
@@ -9,7 +8,7 @@ export default async function AdminLayout({ children }) {
       <header className="flex justify-between items-center bg-white shadow-sm border-b border-gray-200 px-6 py-3">
         <b>PolicyKart Admin</b>
         <div className="flex items-center gap-4">
-          <span className="text-sm text-gray-600">{user.name} ({user.user_code})</span>
+          <span className="text-sm text-gray-600">{user.name} [ {user.user_code} ]</span>
 
         </div>
       </header>

@@ -11,7 +11,7 @@ const ROLES = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const [role, setRole] = useState("customer");
+  const [role, setRole] = useState("admin");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
