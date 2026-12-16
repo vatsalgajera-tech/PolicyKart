@@ -21,19 +21,6 @@ export default function CustomerSidebar() {
 
     return (
         <>
-            {/* Mobile toggle button */}
-            <div className="md:hidden bg-white border-b border-gray-200 px-4 py-2 flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-700">Menu</span>
-                <button
-                    type="button"
-                    onClick={() => setOpen((prev) => !prev)}
-                    className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-gray-100 rounded hover:bg-gray-200"
-                    aria-label="Toggle sidebar"
-                >
-                    {open ? "Close" : "Open"}
-                </button>
-            </div>
-
             {/* Sidebar */}
             <aside
                 className={`${open ? "flex" : "hidden"
