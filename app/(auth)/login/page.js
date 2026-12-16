@@ -18,21 +18,29 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Handle form submission
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
+      // Call API /api/v1/auth/login - Pass role, identifier and password
       const res = await fetch("/api/v1/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role, identifier, password }),
       });
+
+      // Check response status
       const data = await res.json();
+
+      // If response is not ok, set error message
       if (!res.ok) {
         setError(data.message || "Login failed");
         return;
       }
+
+      // If response is ok, redirect user
       router.push(data.redirect);
       router.refresh();
     } catch {
@@ -49,6 +57,7 @@ export default function LoginPage() {
         <p className="text-center text-gray-500 mb-6">Insured with Trust!</p>
 
         <div className="grid grid-cols-3 gap-2 mb-6">
+          {/* Map through ROLES and create a button for each role */}
           {ROLES.map((r) => (
             <button
               key={r.key}
@@ -62,6 +71,7 @@ export default function LoginPage() {
           ))}
         </div>
 
+        {/* Form for login */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
             className="w-full border rounded-lg px-3 py-2"
@@ -87,8 +97,8 @@ export default function LoginPage() {
               {show ? "Hide" : "Show"}
             </button>
           </div>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {/* Display error message if any */}
+          {error && <p className="text-center text-sm text-red-600">{error}</p>}
 
           <button
             disabled={loading}
