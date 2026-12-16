@@ -22,16 +22,6 @@ export async function POST(request) {
         return fail("Role, ID/email and password are required", 400);
     }
 
-    // Throttle: max 5 failed attempts in 15 minutes (NFR-7)
-    // const { rows: [t] } = await query(
-    //     `SELECT count(*)::int AS n FROM tracking_history
-    //   WHERE category = 'auth' AND event = 'login_failed'
-    //     AND details->>'identifier' = $1
-    //     AND created_at > now() - interval '15 minutes'`,
-    //     [identifier.toLowerCase()]
-    // );
-    // if (t.n >= 5) return fail("Too many failed attempts. Try again after 15 minutes.", 429);
-
     const { rows } = await query(
         `SELECT id, user_code, role, name, password_hash, agent_status, status_reason
        FROM users
@@ -44,6 +34,7 @@ export async function POST(request) {
 
     const valid = user && user.password_hash && (await verifyPassword(password, user.password_hash));
     if (!valid) {
+        // Add data in tracking_history table 
         await logEvent({
             userId: user?.id ?? null,
             role: user?.role ?? "system",
@@ -60,7 +51,7 @@ export async function POST(request) {
         const msg = {
             pending: "Your account is awaiting admin verification.",
             rejected: `Your registration was rejected. ${user.status_reason || ""}`.trim(),
-            suspended: `Your account is suspended. ${user.status_reason || ""}`.trim(),
+            suspended: `Your account is suspended due to suspicious activity in your account. ${user.status_reason || ""}`.trim(),
         }[user.agent_status] || "Your account cannot log in.";
         return fail(msg, 403);
     }
@@ -68,6 +59,7 @@ export async function POST(request) {
     const token = await signToken(user);
     await setAuthCookie(token);
 
+    // Add data in tracking_history table 
     await logEvent({
         userId: user.id,
         role: user.role,
