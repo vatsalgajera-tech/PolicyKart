@@ -1,18 +1,22 @@
 import { requireRole } from "@/lib/auth";
 import LogoutButton from "@/components/ui/LogoutButton";
+import AdminSidebar from "@/components/layout/AdminSidebar";
 
 export default async function AdminLayout({ children }) {
   const user = await requireRole("admin");
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="flex justify-between items-center bg-white shadow px-6 py-3">
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <header className="flex justify-between items-center bg-white shadow-sm border-b border-gray-200 px-6 py-3">
         <b>PolicyKart Admin</b>
         <div className="flex items-center gap-4">
           <span className="text-sm text-gray-600">{user.name} ({user.user_code})</span>
-          <LogoutButton />
+
         </div>
       </header>
-      <main className="p-6">{children}</main>
+      <div className="flex flex-col md:flex-row flex-1">
+        <AdminSidebar />
+        <main className="flex-1 p-6">{children}</main>
+      </div>
     </div>
   );
 }

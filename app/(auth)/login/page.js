@@ -63,7 +63,7 @@ export default function LoginPage() {
               key={r.key}
               type="button"
               onClick={() => setRole(r.key)}
-              className={`py-2 rounded-lg text-sm font-medium border ${role === r.key ? "bg-blue-600 text-white border-blue-600" : "bg-white text-black"
+              className={`py-2 rounded-lg text-sm font-medium border ${role === r.key ? "bg-[#115e59] text-white border-[#115e59]" : "bg-white text-black border-[#115e59]"
                 }`}
             >
               {r.label}
@@ -92,7 +92,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setShow(!show)}
-              className="absolute right-3 top-2 text-sm text-blue-600"
+              className="absolute right-3 top-3 text-sm text-[#115e59]"
             >
               {show ? "Hide" : "Show"}
             </button>
@@ -102,15 +102,15 @@ export default function LoginPage() {
 
           <button
             disabled={loading}
-            className="w-full bg-blue-600 text-white rounded-lg py-2 font-medium disabled:opacity-60"
+            className="w-full bg-[#115e59] text-white rounded-lg py-2 font-medium disabled:opacity-60"
           >
             {loading ? "Signing in..." : "Login"}
           </button>
         </form>
 
         <div className="flex justify-between mt-4 text-sm">
-          <a href="/forgot-password" className="text-blue-600">Forgot password?</a>
-          <a href="/register" className="text-blue-600">Register as Agent</a>
+          <a href="/forgot-password" className="text-[#115e59]">Forgot password?</a>
+          <a href="/register" className="text-[#115e59]">Register as Agent</a>
         </div>
       </div>
     </div>

@@ -10,7 +10,7 @@ export default function LogoutButton() {
         router.refresh();
     }
     return (
-        <button onClick={logout} className="text-sm bg-gray-100 hover:bg-gray-200 px-3 py-1 rounded">
+        <button onClick={logout} className="border-1 hover:bg-red-500 hover:text-white hover:font-bold px-20 py-1 rounded">
             Logout
         </button>
     );
