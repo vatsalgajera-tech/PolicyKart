@@ -4,15 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import LogoutButton from "@/components/ui/LogoutButton";
+import SidebarIcon from "@/components/layout/SidebarIcon";
 
 const navItems = [
-    { label: "Dashboard", href: "/customer/dashboard" },
-    { label: "Applications", href: "/customer/applications" },
-    { label: "Policies", href: "/customer/policies" },
-    { label: "Payments", href: "/customer/payments" },
-    { label: "Claims", href: "/customer/claims" },
-    { label: "Documents", href: "/customer/reports" },
-    { label: "Profile", href: "/customer/profile" }
+    { label: "Dashboard", href: "/customer/dashboard", icon: "dashboard" },
+    { label: "Applications", href: "/customer/applications", icon: "applications" },
+    { label: "Policies", href: "/customer/policies", icon: "policies" },
+    { label: "Payments", href: "/customer/payments", icon: "payments" },
+    { label: "Claims", href: "/customer/claims", icon: "claims" },
+    { label: "Documents", href: "/customer/reports", icon: "reports" },
+    { label: "Profile", href: "/customer/profile", icon: "profile" }
 ];
 
 export default function CustomerSidebar() {
@@ -35,12 +36,10 @@ export default function CustomerSidebar() {
                                 key={item.href}
                                 href={item.href}
                                 onClick={() => setOpen(false)}
-                                className={`block px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive
-                                    ? "bg-[#115e59] text-white font-semibold"
-                                    : "text-gray hover:bg-[#115e59] hover:text-white"
-                                    }`}
+                                className={`pk-sidebar-link ${isActive ? "active" : ""}`}
                             >
-                                {item.label}
+                                <SidebarIcon name={item.icon} />
+                                <span>{item.label}</span>
                             </Link>
 
                         );

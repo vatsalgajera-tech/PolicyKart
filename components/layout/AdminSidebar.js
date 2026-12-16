@@ -4,20 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import LogoutButton from "@/components/ui/LogoutButton";
+import SidebarIcon from "@/components/layout/SidebarIcon";
 
 const navItems = [
-  { label: "Dashboard", href: "/admin/dashboard" },
-  { label: "Agents", href: "/admin/agents" },
-  { label: "Companies", href: "/admin/companies" },
-  { label: "Policies", href: "/admin/policies" },
-  { label: "Categories", href: "/admin/categories" },
-  { label: "Customers", href: "/admin/customers" },
-  { label: "Applications", href: "/admin/applications" },
-  { label: "Payments", href: "/admin/payments" },
-  { label: "Claims", href: "/admin/claims" },
-  { label: "Revenue & Commissions", href: "/admin/revenue" },
-  { label: "Reports", href: "/admin/reports" },
-  { label: "Profile", href: "/admin/profile" }
+  { label: "Dashboard", href: "/admin/dashboard", icon: "dashboard" },
+  { label: "Agents", href: "/admin/agents", icon: "agents" },
+  { label: "Companies", href: "/admin/companies", icon: "companies" },
+  { label: "Policies", href: "/admin/policies", icon: "policies" },
+  { label: "Categories", href: "/admin/categories", icon: "categories" },
+  { label: "Customers", href: "/admin/customers", icon: "customers" },
+  { label: "Applications", href: "/admin/applications", icon: "applications" },
+  { label: "Payments", href: "/admin/payments", icon: "payments" },
+  { label: "Claims", href: "/admin/claims", icon: "claims" },
+  { label: "Revenue & Commissions", href: "/admin/revenue", icon: "revenue" },
+  { label: "Reports", href: "/admin/reports", icon: "reports" },
+  { label: "Profile", href: "/admin/profile", icon: "profile" }
 ];
 
 export default function AdminSidebar() {
@@ -40,12 +41,10 @@ export default function AdminSidebar() {
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className={`block px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive
-                  ? "bg-[#115e59] text-white font-semibold"
-                  : "text-gray hover:bg-[#115e59] hover:text-white"
-                  }`}
+                className={`pk-sidebar-link ${isActive ? "active" : ""}`}
               >
-                {item.label}
+                <SidebarIcon name={item.icon} />
+                <span>{item.label}</span>
               </Link>
 
             );

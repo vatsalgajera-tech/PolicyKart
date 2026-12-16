@@ -4,19 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import LogoutButton from "@/components/ui/LogoutButton";
+import SidebarIcon from "@/components/layout/SidebarIcon";
 
 const navItems = [
-    { label: "Dashboard", href: "/agent/dashboard" },
-    { label: "Companies", href: "/agent/companies" },
-    { label: "Policies", href: "/agent/policies" },
-    { label: "Customers", href: "/agent/customers" },
-    { label: "Control Panel(Link)", href: "/agent/control-panel" },
-    { label: "Applications", href: "/agent/applications" },
-    { label: "Payments", href: "/agent/payments" },
-    { label: "Earnings", href: "/agent/earnings" },
-    { label: "Claims", href: "/agent/claims" },
-    { label: "Reports", href: "/agent/reports" },
-    { label: "Profile", href: "/agent/profile" }
+    { label: "Dashboard", href: "/agent/dashboard", icon: "dashboard" },
+    { label: "Companies", href: "/agent/companies", icon: "companies" },
+    { label: "Policies", href: "/agent/policies", icon: "policies" },
+    { label: "Customers", href: "/agent/customers", icon: "customers" },
+    { label: "Control Panel(Link)", href: "/agent/control-panel", icon: "link" },
+    { label: "Applications", href: "/agent/applications", icon: "applications" },
+    { label: "Payments", href: "/agent/payments", icon: "payments" },
+    { label: "Earnings", href: "/agent/earnings", icon: "revenue" },
+    { label: "Claims", href: "/agent/claims", icon: "claims" },
+    { label: "Reports", href: "/agent/reports", icon: "reports" },
+    { label: "Profile", href: "/agent/profile", icon: "profile" }
 ];
 
 export default function AgentSidebar() {
@@ -39,12 +40,10 @@ export default function AgentSidebar() {
                                 key={item.href}
                                 href={item.href}
                                 onClick={() => setOpen(false)}
-                                className={`block px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive
-                                    ? "bg-[#115e59] text-white font-semibold"
-                                    : "text-gray hover:bg-[#115e59] hover:text-white"
-                                    }`}
+                                className={`pk-sidebar-link ${isActive ? "active" : ""}`}
                             >
-                                {item.label}
+                                <SidebarIcon name={item.icon} />
+                                <span>{item.label}</span>
                             </Link>
 
                         );
