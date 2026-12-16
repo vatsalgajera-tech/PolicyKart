@@ -1,3 +1,3 @@
 export default function Page() {
-  return <div>New Feature Coming Soon! Stay Tuned</div>;
+  return <h1 className="text-xl font-semibold">My Payments</h1>;
 }

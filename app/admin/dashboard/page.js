@@ -1,3 +1,3 @@
 export default function Page() {
-  return <h1 className="text-xl font-semibold">Admin Dashboard</h1>;
+  return <h1 className="text-xl font-semibold">My Dashboard</h1>;
 }
