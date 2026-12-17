@@ -4,9 +4,7 @@ const bcrypt = require("bcryptjs");
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 const users = [
-    { role: "admin", name: "PolicyKart Admin", email: "admin@policykart.com", mobile: "9999999999", password: "admin123", status: null },
-    { role: "agent", name: "Test Agent", email: "agent@gmail.com", mobile: "9000000001", password: "agent123", status: "approved" },
-    { role: "customer", name: "Test Customer", email: "customer@gmail.com", mobile: "9000000002", password: "customer123", status: null },
+    { role: "admin", name: "PolicyKart Admin", email: "admin@policykart.com", mobile: "9999999999", password: "admin123", status: null }
 ];
 
 (async () => {

@@ -119,7 +119,7 @@ export default function AdminCategoriesPage() {
     <div className="max-w-[1520px] mx-auto space-y-5">
       {/* Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-xl font-semibold">Insurance Categories</h1>
+        <h1 className="text-xl font-bold">Insurance Categories</h1>
         <button
           type="button"
           onClick={openAdd}

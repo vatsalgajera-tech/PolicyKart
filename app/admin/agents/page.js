@@ -88,7 +88,7 @@ export default function AdminAgentsPage() {
 
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
-      <h1 className="text-xl font-semibold">Agent Verification</h1>
+      <h1 className="text-xl font-bold">Agent Verification</h1>
       {/* Top Filter & Search Bar */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
