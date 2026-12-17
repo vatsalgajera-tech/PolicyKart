@@ -16,7 +16,8 @@ const navItems = [
   { label: "Applications", href: "/admin/applications", icon: "applications" },
   { label: "Payments", href: "/admin/payments", icon: "payments" },
   { label: "Claims", href: "/admin/claims", icon: "claims" },
-  { label: "Revenue & Commissions", href: "/admin/revenue", icon: "revenue" },
+  { label: "Agent Commissions", href: "/admin/revenue", icon: "revenue" },
+  { label: "Platform Revenue", href: "/admin/platform-revenue", icon: "platform" },
   { label: "Reports", href: "/admin/reports", icon: "reports" },
   { label: "Settings", href: "/admin/profile", icon: "settings" }
 ];

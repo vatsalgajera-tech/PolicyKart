@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 function CategoryIcon({ name }) {
   const n = (name || "").toLowerCase();
@@ -34,6 +35,7 @@ export default function AdminCategoriesPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
 
   async function loadCategories() {
     setLoading(true);
@@ -119,7 +121,12 @@ export default function AdminCategoriesPage() {
     <div className="max-w-[1520px] mx-auto space-y-5">
       {/* Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-xl font-bold">Insurance Categories</h1>
+        <div>
+          <h1 className="text-xl font-bold text-[#0f172a]">Insurance Categories</h1>
+          <p className="text-xs text-[#64748b] mt-1">
+            Manage insurance categories (Life, Vehicle, Health). Categories used by policies cannot be deleted.
+          </p>
+        </div>
         <button
           type="button"
           onClick={openAdd}
@@ -183,7 +190,17 @@ export default function AdminCategoriesPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => toggleStatus(cat)}
+                  onClick={() =>
+                    setConfirmState({
+                      title: `${cat.is_active ? "Deactivate" : "Activate"} Category`,
+                      message: cat.is_active
+                        ? `Deactivating "${cat.name}" will automatically disable all its policies.`
+                        : `Activate "${cat.name}" and re-enable its eligible policies?`,
+                      confirmText: cat.is_active ? "Deactivate" : "Activate",
+                      variant: cat.is_active ? "warning" : "primary",
+                      onConfirm: () => toggleStatus(cat),
+                    })
+                  }
                   className={`pk-btn pk-btn-sm px-3 cursor-pointer ${cat.is_active
                       ? "border border-[#f59e0b] text-[#d97706] hover:bg-[#fffbeb]"
                       : "border border-[#0f766e] text-[#0f766e] hover:bg-[#f0fdfa]"
@@ -193,7 +210,15 @@ export default function AdminCategoriesPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleDelete(cat)}
+                  onClick={() =>
+                    setConfirmState({
+                      title: "Delete Category",
+                      message: `Are you sure you want to permanently delete "${cat.name}"?`,
+                      confirmText: "Delete",
+                      variant: "danger",
+                      onConfirm: () => handleDelete(cat),
+                    })
+                  }
                   title="Delete Category"
                   className="pk-btn pk-btn-sm border border-[#fecaca] text-[#dc2626] hover:bg-[#fef2f2] px-2.5 cursor-pointer"
                 >
@@ -268,6 +293,20 @@ export default function AdminCategoriesPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmText={confirmState?.confirmText}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }

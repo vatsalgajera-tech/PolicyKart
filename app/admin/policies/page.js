@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 function formatTerm(months) {
   const m = Number(months || 12);
@@ -28,6 +29,7 @@ export default function AdminPoliciesPage() {
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [confirmState, setConfirmState] = useState(null);
 
   const [form, setForm] = useState({
     company_id: "",
@@ -176,7 +178,12 @@ export default function AdminPoliciesPage() {
 
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
-      <h1 className="text-xl font-bold">Insurance Policies</h1>
+      <div>
+        <h1 className="text-xl font-bold text-[#0f172a]">Insurance Policies</h1>
+        <p className="text-xs text-[#64748b] mt-1">
+          Create, edit, and manage active or disabled policies across partner companies.
+        </p>
+      </div>
       {/* Top Filter Bar */}
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 max-w-3xl">
@@ -344,7 +351,15 @@ export default function AdminPoliciesPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => toggleStatus(p)}
+                            onClick={() =>
+                              setConfirmState({
+                                title: `${isActive ? "Disable" : "Enable"} Policy`,
+                                message: `Are you sure you want to ${isActive ? "disable" : "enable"} "${p.name}"?`,
+                                confirmText: isActive ? "Disable" : "Enable",
+                                variant: isActive ? "warning" : "primary",
+                                onConfirm: () => toggleStatus(p),
+                              })
+                            }
                             className={`pk-btn pk-btn-sm cursor-pointer ${isActive
                               ? "border border-[#fcd34d] text-[#d97706] hover:bg-[#fffbeb]"
                               : "pk-btn-outline-primary"
@@ -723,6 +738,20 @@ export default function AdminPoliciesPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmText={confirmState?.confirmText}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }

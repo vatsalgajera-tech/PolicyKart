@@ -123,7 +123,12 @@ export default function AdminProfilePage() {
   return (
 
     <div className="max-w-[1520px] mx-auto space-y-5">
-      <h1 className="text-xl font-bold">Profile Management</h1>
+      <div>
+        <h1 className="text-xl font-bold text-[#0f172a]">Profile &amp; Settings</h1>
+        <p className="text-xs text-[#64748b] mt-1">
+          Manage your admin account details, password, and platform-wide commission &amp; fee rates.
+        </p>
+      </div>
       <div className="max-w-[1520px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         {/* Left Card: Personal Profile */}
         <div className="pk-card p-6 flex flex-col">
