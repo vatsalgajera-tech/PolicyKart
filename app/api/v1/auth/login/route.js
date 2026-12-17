@@ -50,7 +50,7 @@ export async function POST(request) {
     if (user.role === "agent" && user.agent_status !== "approved") {
         const msg = {
             pending: "Your account is awaiting admin verification.",
-            rejected: `Your registration was rejected. ${user.status_reason || ""}`.trim(),
+            rejected: `Your registration was rejected permanently. Please apply again. ${user.status_reason || ""}`.trim(),
             suspended: `Your account is suspended due to suspicious activity in your account. ${user.status_reason || ""}`.trim(),
         }[user.agent_status] || "Your account cannot lopug in.";
         return fail(msg, 403);

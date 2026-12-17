@@ -1,12 +1,50 @@
+import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { requireRole } from "@/lib/auth";
 
 export async function GET() {
-    try {
-        const { rows } = await query(
-            "SELECT * FROM categories"
-        );
-        return Response.json({ ok: true, ...rows });
-    } catch (err) {
-        return Response.json({ ok: false, error: err.message }, { status: 500 });
+  try {
+    await requireRole("admin");
+    const res = await query(`
+      SELECT
+        c.id,
+        c.name,
+        c.description,
+        c.is_active,
+        COUNT(p.id)::int AS policies_count
+      FROM categories c
+      LEFT JOIN policies p
+        ON p.category_id = c.id AND p.deleted_at IS NULL
+      WHERE c.deleted_at IS NULL
+      GROUP BY c.id
+      ORDER BY c.id ASC
+    `);
+    return NextResponse.json({ categories: res.rows });
+  } catch (err) {
+    console.error("admin/categories GET error:", err);
+    return NextResponse.json({ message: "Failed to load categories" }, { status: 500 });
+  }
+}
+
+export async function POST(req) {
+  try {
+    const admin = await requireRole("admin");
+    const { name, description, is_active = true } = await req.json();
+
+    if (!name || !String(name).trim()) {
+      return NextResponse.json({ message: "Category name is required." }, { status: 400 });
     }
+
+    const res = await query(
+      `INSERT INTO categories (name, description, is_active, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $4)
+       RETURNING id, name, description, is_active`,
+      [String(name).trim(), description ? String(description).trim() : null, Boolean(is_active), admin.id]
+    );
+
+    return NextResponse.json({ category: res.rows[0] }, { status: 201 });
+  } catch (err) {
+    console.error("admin/categories POST error:", err);
+    return NextResponse.json({ message: "Failed to create category" }, { status: 500 });
+  }
 }
