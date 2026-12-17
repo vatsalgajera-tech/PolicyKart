@@ -146,7 +146,7 @@ export default function LoginPage() {
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     {role === "admin"
-                      ? "Admin Email"
+                      ? "Admin Email or Mobile Number"
                       : role === "agent"
                         ? "Agent Email or ID"
                         : "Customer Email or Mobile"}
@@ -159,7 +159,7 @@ export default function LoginPage() {
                     </span>
                     <input
                       className="w-full border border-slate-200 rounded-xl pl-10 pr-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0d7c66]/20 focus:border-[#0d7c66]"
-                      placeholder="name@company.com"
+                      placeholder="Enter your mail or phone number"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
