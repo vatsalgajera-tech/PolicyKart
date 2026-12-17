@@ -1,3 +1,92 @@
+import { NextResponse } from "next/server";
+import { query } from "@/lib/db";
+import { requireRole } from "@/lib/auth";
+
 export async function GET() {
-  return Response.json({ message: "New Feature Coming Soon! Stay Tuned" });
+  try {
+    const agent = await requireRole("agent");
+
+    const [myRes, availRes] = await Promise.all([
+      query(
+        `SELECT
+           c.id,
+           c.name,
+           c.short_code,
+           c.irdai_reg_no,
+           c.insurance_types,
+           ac.agent_code,
+           ac.status AS partnership_status,
+           ac.reject_reason,
+           COALESCE(
+             (SELECT COUNT(*)::int
+              FROM policies p
+              JOIN categories cat ON cat.id = p.category_id
+              WHERE p.company_id = c.id
+                AND p.status = 'active'
+                AND p.deleted_at IS NULL
+                AND cat.is_active = true),
+             0
+           ) AS active_policies_count
+         FROM agent_companies ac
+         JOIN companies c ON c.id = ac.company_id
+         WHERE ac.agent_id = $1
+           AND ac.deleted_at IS NULL
+           AND c.is_active = true
+           AND c.deleted_at IS NULL
+         ORDER BY c.id ASC`,
+        [agent.id]
+      ),
+      query(
+        `SELECT id, name, short_code
+         FROM companies
+         WHERE is_active = true
+           AND deleted_at IS NULL
+           AND id NOT IN (
+             SELECT company_id FROM agent_companies
+             WHERE agent_id = $1 AND status IN ('approved', 'pending') AND deleted_at IS NULL
+           )
+         ORDER BY id ASC`,
+        [agent.id]
+      ),
+    ]);
+
+    return NextResponse.json({
+      companies: myRes.rows,
+      availableCompanies: availRes.rows,
+    });
+  } catch (err) {
+    console.error("agent/companies GET error:", err);
+    return NextResponse.json({ message: "Failed to load companies" }, { status: 500 });
+  }
+}
+
+export async function POST(req) {
+  try {
+    const agent = await requireRole("agent");
+    const { company_id, agent_code } = await req.json();
+
+    if (!company_id || !agent_code || !String(agent_code).trim()) {
+      return NextResponse.json(
+        { message: "Company and Agent Code are required." },
+        { status: 400 }
+      );
+    }
+
+    await query(
+      `INSERT INTO agent_companies (agent_id, company_id, agent_code, status, created_by, updated_by)
+       VALUES ($1, $2, $3, 'pending', $1, $1)
+       ON CONFLICT (agent_id, company_id) DO UPDATE SET
+         agent_code = EXCLUDED.agent_code,
+         status = 'pending',
+         reject_reason = NULL,
+         updated_by = $1,
+         updated_at = NOW()`,
+      [agent.id, Number(company_id), String(agent_code).trim()]
+    );
+
+    return NextResponse.json({ ok: true }, { status: 201 });
+  } catch (err) {
+    console.error("agent/companies POST error:", err);
+    return NextResponse.json({ message: "Failed to submit company request" }, { status: 500 });
+  }
 }

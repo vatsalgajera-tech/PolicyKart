@@ -32,6 +32,12 @@ export default function AdminCustomersPage() {
 
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
+      <div>
+        <h1 className="text-xl font-bold text-[#0f172a]">Registered Customers</h1>
+        <p className="text-xs text-[#64748b] mt-1">
+          View all policyholders, their contact details, applications, and active policies.
+        </p>
+      </div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-xl font-bold">Customers</h1>
         <input

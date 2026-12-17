@@ -2,6 +2,48 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 
+export async function GET(_req, context) {
+  try {
+    await requireRole("admin");
+    const { id } = await context.params;
+
+    const [compRes, polRes, agRes] = await Promise.all([
+      query(`SELECT * FROM companies WHERE id = $1 AND deleted_at IS NULL LIMIT 1`, [id]),
+      query(
+        `SELECT p.id, p.name, p.term_months, p.coverage, p.premium, p.commission_rate, p.status,
+                cat.name AS category_name
+         FROM policies p
+         JOIN categories cat ON cat.id = p.category_id
+         WHERE p.company_id = $1 AND p.deleted_at IS NULL
+         ORDER BY p.id DESC`,
+        [id]
+      ),
+      query(
+        `SELECT u.id, u.name, u.email, u.mobile, u.agent_status, u.basic_details,
+                ac.agent_code, ac.status AS company_status
+         FROM agent_companies ac
+         JOIN users u ON u.id = ac.agent_id
+         WHERE ac.company_id = $1 AND ac.status = 'approved' AND ac.deleted_at IS NULL AND u.deleted_at IS NULL
+         ORDER BY u.id DESC`,
+        [id]
+      ),
+    ]);
+
+    if (!compRes.rows[0]) {
+      return NextResponse.json({ message: "Company not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      company: compRes.rows[0],
+      policies: polRes.rows,
+      agents: agRes.rows,
+    });
+  } catch (err) {
+    console.error("admin/companies/[id] GET error:", err);
+    return NextResponse.json({ message: "Failed to load company details" }, { status: 500 });
+  }
+}
+
 export async function PATCH(req, context) {
   try {
     const admin = await requireRole("admin");
@@ -12,6 +54,30 @@ export async function PATCH(req, context) {
     const values = [];
     let idx = 1;
 
+    if (body.name !== undefined) {
+      fields.push(`name = $${idx++}`);
+      values.push(String(body.name).trim());
+    }
+    if (body.short_code !== undefined) {
+      fields.push(`short_code = $${idx++}`);
+      values.push(body.short_code ? String(body.short_code).trim() : null);
+    }
+    if (body.irdai_reg_no !== undefined) {
+      fields.push(`irdai_reg_no = $${idx++}`);
+      values.push(String(body.irdai_reg_no).trim());
+    }
+    if (body.insurance_types !== undefined) {
+      fields.push(`insurance_types = $${idx++}`);
+      values.push(JSON.stringify(Array.isArray(body.insurance_types) ? body.insurance_types : []));
+    }
+    if (body.contact !== undefined) {
+      fields.push(`contact = $${idx++}`);
+      values.push(JSON.stringify(body.contact || {}));
+    }
+    if (body.details !== undefined) {
+      fields.push(`details = $${idx++}`);
+      values.push(JSON.stringify(body.details || {}));
+    }
     if (body.verification_status !== undefined) {
       fields.push(`verification_status = $${idx++}`);
       values.push(body.verification_status);

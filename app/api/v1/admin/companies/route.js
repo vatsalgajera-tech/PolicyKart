@@ -6,7 +6,8 @@ export async function GET() {
   try {
     await requireRole("admin");
 
-    const res = await query(`
+    const [res, catRes] = await Promise.all([
+      query(`
       SELECT
         c.id,
         c.name,
@@ -16,6 +17,8 @@ export async function GET() {
         c.verification_status,
         c.deactivation_reason,
         c.is_active,
+        c.contact,
+        c.details,
         c.created_at,
         COALESCE(
           (SELECT COUNT(*)::int FROM policies p WHERE p.company_id = c.id AND p.deleted_at IS NULL),
@@ -28,9 +31,11 @@ export async function GET() {
       FROM companies c
       WHERE c.deleted_at IS NULL
       ORDER BY c.id ASC
-    `);
+    `),
+      query(`SELECT id, name FROM categories WHERE is_active = true AND deleted_at IS NULL ORDER BY id ASC`),
+    ]);
 
-    return NextResponse.json({ companies: res.rows });
+    return NextResponse.json({ companies: res.rows, categories: catRes.rows });
   } catch (err) {
     console.error("admin/companies GET error:", err);
     return NextResponse.json({ message: "Failed to load companies" }, { status: 500 });
@@ -47,6 +52,8 @@ export async function POST(req) {
       insurance_types = [],
       verification_status = "verified",
       is_active = true,
+      contact = {},
+      details = {},
     } = await req.json();
 
     if (!name || !irdai_reg_no) {
@@ -61,8 +68,8 @@ export async function POST(req) {
     const res = await query(
       `INSERT INTO companies (
         name, short_code, irdai_reg_no, insurance_types,
-        verification_status, is_active, created_by, updated_by
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$7)
+        verification_status, is_active, contact, details, created_by, updated_by
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
       RETURNING *`,
       [
         String(name).trim(),
@@ -71,6 +78,8 @@ export async function POST(req) {
         JSON.stringify(Array.isArray(insurance_types) ? insurance_types : []),
         verification_status,
         active,
+        JSON.stringify(contact || {}),
+        JSON.stringify(details || {}),
         admin.id,
       ]
     );

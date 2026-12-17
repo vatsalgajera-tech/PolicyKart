@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 const STATUS_TABS = ["All", "Pending", "Approved", "Rejected", "Suspended"];
 
@@ -26,10 +27,12 @@ export default function AdminAgentsPage() {
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("All");
+  const [companyFilter, setCompanyFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [modalMode, setModalMode] = useState("verify");
   const [updating, setUpdating] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
 
   const [addOpen, setAddOpen] = useState(false);
   const [companies, setCompanies] = useState([]);
@@ -149,11 +152,16 @@ export default function AdminAgentsPage() {
       const statusMatch =
         activeTab === "All" ||
         (a.agent_status || "").toLowerCase() === activeTab.toLowerCase();
+      const compMatch =
+        companyFilter === "all" ||
+        a.companies?.some((c) => String(c.company_id) === companyFilter);
+
       const q = search.trim().toLowerCase();
-      if (!q) return statusMatch;
+      if (!q) return statusMatch && compMatch;
       const agency = a.basic_details?.agencyName || "";
       return (
         statusMatch &&
+        compMatch &&
         (a.name?.toLowerCase().includes(q) ||
           a.email?.toLowerCase().includes(q) ||
           a.mobile?.toLowerCase().includes(q) ||
@@ -161,7 +169,7 @@ export default function AdminAgentsPage() {
           agency.toLowerCase().includes(q))
       );
     });
-  }, [agents, activeTab, search]);
+  }, [agents, activeTab, companyFilter, search]);
 
   async function updateAgent(agentId, payload) {
     setUpdating(true);
@@ -181,35 +189,63 @@ export default function AdminAgentsPage() {
 
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
-      <h1 className="text-xl font-bold">Agent Verification</h1>
+      <div>
+        <h1 className="text-xl font-bold text-[#0f172a]">Agent Verification</h1>
+        <p className="text-xs text-[#64748b] mt-1">
+          Review IRDAI licenses, KYC documents, and company partnerships for onboarding agents.
+        </p>
+      </div>
       {/* Top Filter & Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          {STATUS_TABS.map((tab) => {
-            const active = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setActiveTab(tab)}
-                className={`px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition whitespace-nowrap cursor-pointer ${active
-                  ? "bg-[#0f766e] text-white shadow-sm"
-                  : "text-[#1e293b] hover:bg-[#f1f5f9]"
-                  }`}
-              >
-                {tab}
-              </button>
-            );
-          })}
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 max-w-3xl">
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1">Status</label>
+            <select
+              className="pk-input w-full bg-white text-xs"
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value)}
+            >
+              {STATUS_TABS.map((tab) => (
+                <option key={tab} value={tab}>{tab}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1">Company</label>
+            <select
+              className="pk-input w-full bg-white text-xs"
+              value={companyFilter}
+              onChange={(e) => setCompanyFilter(e.target.value)}
+            >
+              <option value="all">All Companies</option>
+              {companies.map((c) => (
+                <option key={c.id} value={String(c.id)}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1">Search</label>
+            <input
+              className="pk-input w-full text-xs bg-white"
+              placeholder="Name, email, mobile..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <input
-            className="pk-input w-full md:w-64 text-xs bg-white"
-            placeholder="Search name, email, mobile..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("All");
+              setCompanyFilter("all");
+              setSearch("");
+            }}
+            className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#475569] px-3.5 py-2 text-xs cursor-pointer"
+          >
+            Clear
+          </button>
           <button
             type="button"
             onClick={openAddAgent}
@@ -496,7 +532,15 @@ export default function AdminAgentsPage() {
                   <button
                     type="button"
                     disabled={updating}
-                    onClick={() => updateAgent(selected.id, { agentStatus: "suspended" })}
+                    onClick={() =>
+                      setConfirmState({
+                        title: "Suspend Agent",
+                        message: `Are you sure you want to suspend "${selected.name}"?`,
+                        confirmText: "Suspend",
+                        variant: "danger",
+                        onConfirm: () => updateAgent(selected.id, { agentStatus: "suspended" }),
+                      })
+                    }
                     className="pk-btn pk-btn-warning px-4 py-2 text-xs cursor-pointer"
                   >
                     Suspend
@@ -505,7 +549,15 @@ export default function AdminAgentsPage() {
                   <button
                     type="button"
                     disabled={updating}
-                    onClick={() => updateAgent(selected.id, { agentStatus: "approved" })}
+                    onClick={() =>
+                      setConfirmState({
+                        title: "Reactivate Agent",
+                        message: `Are you sure you want to reactivate "${selected.name}"?`,
+                        confirmText: "Reactivate",
+                        variant: "primary",
+                        onConfirm: () => updateAgent(selected.id, { agentStatus: "approved" }),
+                      })
+                    }
                     className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer"
                   >
                     Reactivate
@@ -701,6 +753,20 @@ export default function AdminAgentsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmText={confirmState?.confirmText}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }
