@@ -37,6 +37,21 @@ export async function PATCH(req, context) {
       values
     );
 
+    if (body.is_active === false) {
+      await query(
+        `UPDATE policies SET status = 'disabled', updated_by = $1, updated_at = NOW() WHERE category_id = $2`,
+        [admin.id, id]
+      );
+    } else if (body.is_active === true) {
+      await query(
+        `UPDATE policies p
+         SET status = 'active', updated_by = $1, updated_at = NOW()
+         FROM companies c
+         WHERE p.company_id = c.id AND p.category_id = $2 AND c.is_active = true`,
+        [admin.id, id]
+      );
+    }
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("admin/categories/[id] PATCH error:", err);

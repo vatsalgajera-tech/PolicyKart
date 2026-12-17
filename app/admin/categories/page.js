@@ -168,7 +168,7 @@ export default function AdminCategoriesPage() {
                   {cat.description || "No description provided."}
                 </p>
 
-                <div className="text-xs font-semibold text-[#0f766e] mt-3.5">
+                <div className="text-s font-semibold text-[#0f766e] mt-3.5">
                   {cat.policies_count} {cat.policies_count === 1 ? "Policy" : "Policies"} linked
                 </div>
               </div>
@@ -184,7 +184,10 @@ export default function AdminCategoriesPage() {
                 <button
                   type="button"
                   onClick={() => toggleStatus(cat)}
-                  className="pk-btn pk-btn-sm border border-[#f59e0b] text-[#d97706] hover:bg-[#fffbeb] px-3 cursor-pointer"
+                  className={`pk-btn pk-btn-sm px-3 cursor-pointer ${cat.is_active
+                      ? "border border-[#f59e0b] text-[#d97706] hover:bg-[#fffbeb]"
+                      : "border border-[#0f766e] text-[#0f766e] hover:bg-[#f0fdfa]"
+                    }`}
                 >
                   {cat.is_active ? "Deactivate" : "Activate"}
                 </button>

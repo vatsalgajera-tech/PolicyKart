@@ -20,6 +20,7 @@ export default function AgentRegisterPage() {
   const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [kycFile, setKycFile] = useState(null);
+  const [consent, setConsent] = useState(false);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -56,6 +57,7 @@ export default function AgentRegisterPage() {
     setAddress("");
     setPassword("");
     setKycFile(null);
+    setConsent(false);
     setSelectedCompanies({});
     setError("");
     setSuccess("");
@@ -91,6 +93,10 @@ export default function AgentRegisterPage() {
 
     if (chosen.length === 0) {
       setError("Please select at least one insurance company.");
+      return;
+    }
+    if (!consent) {
+      setError("Please accept the declaration & consent before proceeding to payment.");
       return;
     }
 
@@ -370,6 +376,20 @@ export default function AgentRegisterPage() {
                 ₹{regFee.toLocaleString("en-IN")}
               </div>
             </div>
+
+            {/* Declaration & Consent */}
+            <label className="flex items-start gap-2.5 text-xs text-[#334155] cursor-pointer select-none bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-3.5">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-[#cbd5e1] accent-[#0f766e]"
+                required
+              />
+              <span>
+                I hereby declare that all personal details, IRDAI license information, and KYC documents submitted are true and accurate. I agree to PolicyKart&apos;s onboarding terms and verification policy.
+              </span>
+            </label>
 
             {error && (
               <div className="bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-[9px] px-3.5 py-2.5 text-xs font-medium">

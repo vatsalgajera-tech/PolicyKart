@@ -40,6 +40,18 @@ export async function PATCH(req, context) {
       values
     );
 
+    if (body.is_active === false) {
+      await query(
+        `UPDATE policies SET status = 'disabled', updated_by = $1, updated_at = NOW() WHERE company_id = $2`,
+        [admin.id, id]
+      );
+    } else if (body.is_active === true) {
+      await query(
+        `UPDATE policies SET status = 'active', updated_by = $1, updated_at = NOW() WHERE company_id = $2`,
+        [admin.id, id]
+      );
+    }
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("admin/companies/[id] PATCH error:", err);

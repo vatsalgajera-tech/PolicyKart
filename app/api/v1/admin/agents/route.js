@@ -18,12 +18,6 @@ export async function GET() {
         u.status_reason,
         u.basic_details,
         u.created_at,
-        COALESCE(
-          (SELECT SUM(a.premium_amount)
-           FROM applications a
-           WHERE a.agent_id = u.id AND a.status = 'approved'),
-          0
-        ) AS premium_sold,
         (SELECT p.status
          FROM payments p
          WHERE p.payer_user_id = u.id AND p.payment_type = 'registration_fee'

@@ -18,7 +18,7 @@ const navItems = [
   { label: "Claims", href: "/admin/claims", icon: "claims" },
   { label: "Revenue & Commissions", href: "/admin/revenue", icon: "revenue" },
   { label: "Reports", href: "/admin/reports", icon: "reports" },
-  { label: "Profile", href: "/admin/profile", icon: "profile" }
+  { label: "Settings", href: "/admin/profile", icon: "settings" }
 ];
 
 export default function AdminSidebar() {
