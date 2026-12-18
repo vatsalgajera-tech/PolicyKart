@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query, withTransaction } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 
 export async function GET() {
   try {
-    const agent = await requireRole("agent");
+    const agent = await getApiUser(["agent"]);
+    if (!agent) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
 
     const res = await query(
       `SELECT
@@ -55,7 +58,10 @@ export async function GET() {
 
 export async function POST(req) {
   try {
-    const agent = await requireRole("agent");
+    const agent = await getApiUser(["agent"]);
+    if (!agent) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
     const b = await req.json();
 
     const name = String(b.name || "").trim();
@@ -129,7 +135,10 @@ export async function POST(req) {
 
 export async function DELETE(req) {
   try {
-    const agent = await requireRole("agent");
+    const agent = await getApiUser(["agent"]);
+    if (!agent) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const customerId = searchParams.get("customerId");
     if (!customerId) {
