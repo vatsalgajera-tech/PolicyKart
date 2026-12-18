@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 
 export async function GET() {
     try {
-        const customer = await requireRole("customer");
+        const customer = await getApiUser(["customer"]);
+        if (!customer) {
+            return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+        }
         const [res, settingsRes] = await Promise.all([
             query(
                 `SELECT id, user_code, name, email, mobile, basic_details
@@ -29,7 +32,10 @@ export async function GET() {
 
 export async function PATCH(req) {
     try {
-        const customer = await requireRole("customer");
+        const customer = await getApiUser(["customer"]);
+        if (!customer) {
+            return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+        }
         const body = await req.json();
 
         if (body.action === "update_settings") {

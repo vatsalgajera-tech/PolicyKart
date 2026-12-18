@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 
 export async function GET() {
   try {
-    await requireRole("admin");
+    const admin = await getApiUser(["admin"]);
+    if (!admin) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
 
     const [res, catRes] = await Promise.all([
       query(`
@@ -44,7 +47,10 @@ export async function GET() {
 
 export async function POST(req) {
   try {
-    const admin = await requireRole("admin");
+    const admin = await getApiUser(["admin"]);
+    if (!admin) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
     const {
       name,
       short_code,

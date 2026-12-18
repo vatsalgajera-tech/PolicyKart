@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireRole } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 
 export async function PATCH(req, context) {
   try {
-    const admin = await requireRole("admin");
+    const admin = await getApiUser(["admin"]);
+    if (!admin) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await context.params;
     const body = await req.json();
 
@@ -61,7 +64,10 @@ export async function PATCH(req, context) {
 
 export async function DELETE(_req, context) {
   try {
-    const admin = await requireRole("admin");
+    const admin = await getApiUser(["admin"]);
+    if (!admin) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await context.params;
 
     const countRes = await query(
