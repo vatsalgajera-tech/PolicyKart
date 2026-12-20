@@ -11,8 +11,9 @@ function StatusBadge({ status }) {
     approved: "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]",
     paid: "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]",
     success: "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]",
-    pending: "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]",
+    pending: "bg-[#f3e8ff] text-[#6b21a8] border border-[#d8b4fe]",
     rejected: "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]",
+    failed: "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]",
     suspended: "bg-[#e2e8f0] text-[#334155] border border-[#cbd5e1]",
   };
   const label = s.charAt(0).toUpperCase() + s.slice(1);
@@ -31,6 +32,7 @@ export default function AdminAgentsPage() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
   const [modalMode, setModalMode] = useState("verify");
+  const [previewKyc, setPreviewKyc] = useState(null);
   const [updating, setUpdating] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
 
@@ -49,6 +51,7 @@ export default function AdminAgentsPage() {
   const [addError, setAddError] = useState("");
   const [addSaving, setAddSaving] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function loadAgents() {
     setLoading(true);
@@ -68,17 +71,31 @@ export default function AdminAgentsPage() {
   }
 
   useEffect(() => {
-    loadAgents();
+    let active = true;
+    fetch("/api/v1/admin/agents")
+      .then((r) => r.json())
+      .then((data) => {
+        if (active && Array.isArray(data.agents)) {
+          setAgents(data.agents);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     fetch("/api/v1/public/onboarding-meta")
       .then((r) => r.json())
       .then((d) => {
+        if (!active) return;
         if (Array.isArray(d.companies)) setCompanies(d.companies);
         if (d.registrationFee) setRegFee(d.registrationFee);
       })
       .catch(() => { });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function openAddAgent() {
+  function handleResetAgent() {
     setAgName("");
     setAgEmail("");
     setAgMobile("");
@@ -87,10 +104,28 @@ export default function AdminAgentsPage() {
     setConsent(false);
     setAgAddress("");
     setAgPassword("");
+    setShowPassword(false);
     setAgKycFile(null);
     setSelectedCompanies({});
     setAddError("");
+  }
+
+  function openAddAgent() {
+    handleResetAgent();
     setAddOpen(true);
+  }
+
+  async function handleDeleteAgent(agent) {
+    setUpdating(true);
+    try {
+      const res = await fetch(`/api/v1/admin/agents/${agent.id}`, { method: "DELETE" });
+      if (res.ok) {
+        if (selected?.id === agent.id) setSelected(null);
+        await loadAgents();
+      }
+    } finally {
+      setUpdating(false);
+    }
   }
 
   function handleAutofillAgent() {
@@ -314,7 +349,15 @@ export default function AdminAgentsPage() {
                         </span>
                       </td>
                       <td>
-                        <StatusBadge status={a.reg_fee_status === "success" ? "Success" : "Pending"} />
+                        <StatusBadge
+                          status={
+                            a.reg_fee_status === "success"
+                              ? "Success"
+                              : a.reg_fee_status === "failed"
+                                ? "Failed"
+                                : "Pending"
+                          }
+                        />
                       </td>
                       <td>
                         <StatusBadge status={a.agent_status || "pending"} />
@@ -340,6 +383,24 @@ export default function AdminAgentsPage() {
                             className="pk-btn pk-btn-sm pk-btn-outline-primary cursor-pointer"
                           >
                             Verify
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmState({
+                                title: "Delete Agent",
+                                message: `Are you sure you want to delete "${a.name}"?`,
+                                confirmText: "Delete",
+                                variant: "danger",
+                                onConfirm: () => handleDeleteAgent(a),
+                              })
+                            }
+                            title="Delete Agent"
+                            className="pk-btn pk-btn-sm border border-[#fecaca] text-[#dc2626] hover:bg-[#fef2f2] px-2.5 cursor-pointer"
+                          >
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                            </svg>
                           </button>
                         </div>
                       </td>
@@ -413,29 +474,90 @@ export default function AdminAgentsPage() {
               <div className="border border-[#e2e8f0] rounded-[12px] px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-[#f8fafc]">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="font-semibold text-[#0f172a]">License / KYC Document:</span>
-                  <span className="text-[#334155]">{selected.kyc_file || "Not uploaded"}</span>
+                  <span className="text-[#334155]">
+                    {selected.kyc_file_name || selected.kyc_file || "Not uploaded"}
+                  </span>
                   <StatusBadge status={selected.kyc_status || "pending"} />
                 </div>
-                {modalMode === "verify" && selected.kyc_status === "pending" && selected.agent_status !== "rejected" && (
-                  <div className="inline-flex items-center gap-1.5">
+                <div className="inline-flex items-center gap-1.5 flex-wrap">
+                  {selected.kyc_has_binary && selected.kyc_doc_id && (
                     <button
                       type="button"
-                      disabled={updating}
-                      onClick={() => updateAgent(selected.id, { kycStatus: "approved" })}
-                      className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer"
+                      onClick={() =>
+                        setPreviewKyc({
+                          url: `/api/v1/documents/${selected.kyc_doc_id}`,
+                          name: selected.kyc_file_name || "KYC_Document",
+                          mimeType: selected.kyc_mime_type || "application/pdf",
+                        })
+                      }
+                      className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] cursor-pointer"
                     >
-                      Approve
+                      View Document
                     </button>
-                    <button
-                      type="button"
-                      disabled={updating}
-                      onClick={() => updateAgent(selected.id, { kycStatus: "rejected" })}
-                      className="pk-btn pk-btn-sm pk-btn-warning cursor-pointer"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                )}
+                  )}
+                  {modalMode === "verify" && selected.kyc_status === "pending" && selected.agent_status !== "rejected" && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={updating}
+                        onClick={() => updateAgent(selected.id, { kycStatus: "approved" })}
+                        className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updating}
+                        onClick={() => updateAgent(selected.id, { kycStatus: "rejected" })}
+                        className="pk-btn pk-btn-sm pk-btn-warning cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Registration Fee Payment Verification Row */}
+              <div className="border border-[#e2e8f0] rounded-[12px] px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-[#f8fafc]">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="font-semibold text-[#0f172a]">Registration Fee Payment:</span>
+                  <span className="text-[#334155] font-medium">
+                    ₹{Number(selected.reg_fee_amount || regFee).toLocaleString("en-IN")}
+                  </span>
+                  <StatusBadge
+                    status={
+                      selected.reg_fee_status === "success"
+                        ? "Success"
+                        : selected.reg_fee_status === "failed"
+                          ? "Failed"
+                          : "Pending"
+                    }
+                  />
+                </div>
+                {modalMode === "verify" &&
+                  selected.reg_fee_status !== "success" &&
+                  selected.reg_fee_status !== "failed" &&
+                  selected.agent_status !== "rejected" && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={updating}
+                        onClick={() => updateAgent(selected.id, { paymentStatus: "success" })}
+                        className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer"
+                      >
+                        Verify Payment
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updating}
+                        onClick={() => updateAgent(selected.id, { paymentStatus: "failed" })}
+                        className="pk-btn pk-btn-sm pk-btn-warning cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
               </div>
 
               {/* Company-by-Company Verification */}
@@ -443,7 +565,7 @@ export default function AdminAgentsPage() {
                 <h3 className="text-sm font-bold text-[#0f172a] mb-2.5">
                   Company-by-Company Verification
                 </h3>
-                <div className="border border-[#e2e8f0] rounded-[12px] overflow-hidden">
+                <div className="border border-[#e2e8f0] rounded-[12px] overflow-x-auto">
                   <table className="w-full text-left border-collapse pk-table">
                     <thead>
                       <tr>
@@ -602,78 +724,195 @@ export default function AdminAgentsPage() {
         </div>
       )}
 
-      {/* Add Agent Modal */}
+      {/* Add Agent Modal (Advisor & Agent Onboarding layout) */}
       {addOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-3xl pk-modal flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0]">
-              <h2 className="text-lg font-bold text-[#0f172a]">Add New Agent</h2>
-              <button
-                type="button"
-                onClick={() => setAddOpen(false)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
+          <div className="bg-white w-full max-w-[980px] max-h-[92vh] pk-modal flex flex-col overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 px-6 sm:px-8 pt-6 pb-4 border-b border-[#e2e8f0]">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold text-[#0f172a]">
+                  Advisor &amp; Agent Onboarding
+                </h2>
+                <p className="text-xs sm:text-sm text-[#64748b] mt-1">
+                  Submit your IRDAI license, select insurance partners, and complete the one-time onboarding fee.
+                </p>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="inline-flex items-center gap-1.5 bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-full px-3 py-1 text-xs font-semibold w-fit">
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                  </svg>
+                  Admin Verification Required
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAddOpen(false)}
+                  aria-label="Close modal"
+                  className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
-            <form onSubmit={handleAddAgentSubmit} className="p-6 overflow-y-auto space-y-4 text-sm">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Full Name *</label>
-                  <input className="pk-input w-full" value={agName} onChange={(e) => setAgName(e.target.value)} required />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Email ID *</label>
-                  <input type="email" className="pk-input w-full" value={agEmail} onChange={(e) => setAgEmail(e.target.value)} required />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Mobile *</label>
-                  <input className="pk-input w-full" value={agMobile} onChange={(e) => setAgMobile(e.target.value)} required />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">IRDAI License *</label>
-                  <input className="pk-input w-full" value={agLicense} onChange={(e) => setAgLicense(e.target.value)} required />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Agency Name</label>
-                  <input className="pk-input w-full" value={agAgency} onChange={(e) => setAgAgency(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Office Address *</label>
-                  <input className="pk-input w-full" value={agAddress} onChange={(e) => setAgAddress(e.target.value)} required />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Password *</label>
-                  <input type="password" className="pk-input w-full" value={agPassword} onChange={(e) => setAgPassword(e.target.value)} required />
-                </div>
-              </div>
-
+            <form onSubmit={handleAddAgentSubmit} className="p-6 sm:p-8 overflow-y-auto space-y-6 text-sm">
+              {/* 1. PERSONAL & AGENCY DETAILS */}
               <div>
-                <label className="block text-xs font-semibold text-[#1e293b] mb-1">License / KYC Document (PDF/JPG/PNG) *</label>
+                <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-[#64748b] mb-3">
+                  1. PERSONAL &amp; AGENCY DETAILS
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+                      Full Name <span className="text-[#dc2626]">*</span>
+                    </label>
+                    <input
+                      className="pk-input w-full"
+                      placeholder="As per IRDAI license"
+                      value={agName}
+                      onChange={(e) => setAgName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+                      Email ID <span className="text-[#dc2626]">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      className="pk-input w-full"
+                      placeholder="advisor@agency.com"
+                      value={agEmail}
+                      onChange={(e) => setAgEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+                      Mobile Number <span className="text-[#dc2626]">*</span>
+                    </label>
+                    <input
+                      className="pk-input w-full"
+                      placeholder="10-digit mobile"
+                      value={agMobile}
+                      onChange={(e) => setAgMobile(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+                      IRDAI License / ID Number <span className="text-[#dc2626]">*</span>
+                    </label>
+                    <input
+                      className="pk-input w-full"
+                      placeholder="IRDAI-AGT-XXXXX"
+                      value={agLicense}
+                      onChange={(e) => setAgLicense(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+                      Agency / Firm Name
+                    </label>
+                    <input
+                      className="pk-input w-full"
+                      placeholder="Optional"
+                      value={agAgency}
+                      onChange={(e) => setAgAgency(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+                      Office / Correspondence Address <span className="text-[#dc2626]">*</span>
+                    </label>
+                    <input
+                      className="pk-input w-full"
+                      placeholder="Complete office or correspondence address"
+                      value={agAddress}
+                      onChange={(e) => setAgAddress(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+                      Create Password <span className="text-[#dc2626]">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        className="pk-input w-full pr-10"
+                        placeholder="Create password"
+                        value={agPassword}
+                        onChange={(e) => setAgPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#0f172a] cursor-pointer"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. UPLOAD LICENSE / ID PROOF */}
+              <div>
+                <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-[#64748b] mb-3">
+                  2. UPLOAD LICENSE / ID PROOF
+                </p>
+                <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+                  License / KYC Document (PDF/JPG/PNG) <span className="text-[#dc2626]">*</span>
+                </label>
                 <input
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png"
                   onChange={(e) => setAgKycFile(e.target.files?.[0] || null)}
-                  className="block w-full text-xs text-[#64748b] border border-[#cbd5e1] rounded-[9px] file:mr-3 file:py-2 file:px-3 file:border-0 file:border-r file:border-[#cbd5e1] file:bg-[#f8fafc] file:text-[#0f172a] file:font-medium cursor-pointer"
+                  className="block w-full max-w-md text-xs text-[#64748b] border border-[#cbd5e1] rounded-[9px] file:mr-3 file:py-2 file:px-3 file:border-0 file:border-r file:border-[#cbd5e1] file:bg-[#f8fafc] file:text-[#0f172a] file:font-medium hover:file:bg-[#f1f5f9] cursor-pointer"
                   required
                 />
+                <p className="text-[11px] text-[#0f766e] mt-1.5">
+                  Accepted formats: PDF, JPG, PNG (Max 5 MB)
+                </p>
               </div>
 
+              {/* 3. SELECT INSURANCE COMPANIES & ENTER AGENT CODE */}
               <div>
-                <label className="block text-xs font-semibold text-[#1e293b] mb-2">Select Insurance Companies &amp; Agent Code *</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-[#64748b] mb-1">
+                  3. SELECT INSURANCE COMPANIES &amp; ENTER AGENT CODE
+                </p>
+                <p className="text-xs text-[#64748b] mb-3">
+                  Each selected insurer partnership is verified individually by the Administrator before policy issuance access is granted.
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {companies.map((c) => {
                     const checked = selectedCompanies[c.id] !== undefined;
+                    const types = Array.isArray(c.insurance_types)
+                      ? c.insurance_types.join(", ")
+                      : "Insurance";
                     return (
-                      <div key={c.id} className={`rounded-[10px] border p-3 ${checked ? "border-[#0f766e] bg-[#f0fdfa]/50" : "border-[#e2e8f0]"}`}>
-                        <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#0f172a]">
+                      <div
+                        key={c.id}
+                        className={`rounded-[12px] border p-3.5 transition ${
+                          checked
+                            ? "border-[#0f766e] bg-[#f0fdfa]/50 ring-2 ring-[#0f766e]/15"
+                            : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
+                        }`}
+                      >
+                        <label className="flex items-start gap-2.5 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={checked}
@@ -685,14 +924,17 @@ export default function AdminAgentsPage() {
                                 return next;
                               })
                             }
-                            className="w-4 h-4 accent-[#0f766e]"
+                            className="mt-0.5 w-4 h-4 rounded border-[#cbd5e1] accent-[#0f766e]"
                           />
-                          <span>{c.name}</span>
+                          <div>
+                            <div className="text-sm font-semibold text-[#0f172a]">{c.name}</div>
+                            <div className="text-xs text-[#64748b]">{types}</div>
+                          </div>
                         </label>
                         {checked && (
                           <input
-                            className="pk-input w-full mt-2 text-xs"
-                            placeholder="Agent Code"
+                            className="pk-input w-full mt-2.5 text-xs"
+                            placeholder="Enter your Agent Code (e.g. LIC-MUM-4410)"
                             value={selectedCompanies[c.id]}
                             onChange={(e) => setSelectedCompanies((prev) => ({ ...prev, [c.id]: e.target.value }))}
                             required
@@ -703,6 +945,20 @@ export default function AdminAgentsPage() {
                   })}
                 </div>
               </div>
+
+              {/* Fee Summary Box */}
+              <div className="rounded-[12px] border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3.5 flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-bold text-[#0f172a]">One-Time Agent Registration Fee</div>
+                  <div className="text-xs text-[#64748b]">
+                    Non-refundable onboarding &amp; KYC verification charge payable to PolicyKart
+                  </div>
+                </div>
+                <div className="text-xl font-extrabold text-[#0f766e] shrink-0">
+                  ₹{regFee.toLocaleString("en-IN")}
+                </div>
+              </div>
+
               {/* Declaration & Consent */}
               <label className="flex items-start gap-2.5 text-xs text-[#334155] cursor-pointer select-none bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-3.5">
                 <input
@@ -717,39 +973,85 @@ export default function AdminAgentsPage() {
                 </span>
               </label>
 
-
               {addError && (
-                <div className="bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-[9px] px-3 py-2 text-xs">
+                <div className="bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-[9px] px-3.5 py-2.5 text-xs font-medium">
                   {addError}
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={handleAutofillAgent}
-                  className="pk-btn border border-[#0f766e] bg-[#f0fdfa] hover:bg-[#ccfbf1] text-[#0f766e] px-4 py-2 text-xs cursor-pointer"
-                >
-                  Autofill Demo
-                </button>
-                <div className="flex items-center gap-2">
+              {/* Footer Actions (without Back to Login) */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleResetAgent}
+                    className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#475569] px-4 py-2 text-xs cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAutofillAgent}
+                    className="pk-btn border border-[#0f766e] bg-[#f0fdfa] hover:bg-[#ccfbf1] text-[#0f766e] px-4 py-2 text-xs cursor-pointer"
+                  >
+                    Autofill Demo
+                  </button>
                   <button
                     type="button"
                     onClick={() => setAddOpen(false)}
-                    className="pk-btn bg-[#64748b] hover:bg-[#475569] text-white px-4 py-2 text-xs cursor-pointer"
+                    className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#0f172a] px-4 py-2 text-xs cursor-pointer"
                   >
                     Cancel
                   </button>
-                  <button
-                    type="submit"
-                    disabled={addSaving}
-                    className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer disabled:opacity-60"
-                  >
-                    {addSaving ? "Saving..." : `Pay ₹${regFee.toLocaleString("en-IN")} & Add Agent`}
-                  </button>
                 </div>
+
+                <button
+                  type="submit"
+                  disabled={addSaving}
+                  className="pk-btn pk-btn-primary px-5 py-2.5 text-sm cursor-pointer disabled:opacity-60"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+                  </svg>
+                  <span>{addSaving ? "Submitting..." : `Pay ₹${regFee.toLocaleString("en-IN")} & Submit`}</span>
+                </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {previewKyc && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pk-modal-backdrop">
+          <div className="bg-white w-full max-w-4xl pk-modal flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#e2e8f0] bg-[#f8fafc]">
+              <h3 className="text-sm font-bold text-[#0f172a]">
+                Agent KYC Document — {previewKyc.name}
+              </h3>
+              <div className="flex items-center gap-2">
+                <a
+                  href={`${previewKyc.url}?download=1`}
+                  className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white text-[#0f172a]"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewKyc(null)}
+                  className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer px-1"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            <div className="p-4 bg-[#f1f5f9] flex-1 min-h-[460px] flex items-center justify-center overflow-auto">
+              {String(previewKyc.mimeType || "").startsWith("image/") ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={previewKyc.url} alt={previewKyc.name} className="max-h-[70vh] max-w-full rounded-lg shadow-sm" />
+              ) : (
+                <iframe src={previewKyc.url} title={previewKyc.name} className="w-full h-[70vh] rounded-lg border border-[#cbd5e1] bg-white" />
+              )}
+            </div>
           </div>
         </div>
       )}

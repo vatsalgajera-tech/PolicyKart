@@ -63,7 +63,21 @@ export default function AdminPoliciesPage() {
   }
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    fetch("/api/v1/admin/policies")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        if (Array.isArray(d.policies)) setPolicies(d.policies);
+        if (Array.isArray(d.companies)) setCompanies(d.companies);
+        if (Array.isArray(d.categories)) setCategories(d.categories);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -345,7 +359,7 @@ export default function AdminPoliciesPage() {
                             type="button"
                             title="Edit Policy"
                             onClick={() => openEdit(p, false)}
-                            className="pk-btn pk-btn-sm border border-[#93c5fd] text-[#2563eb] hover:bg-[#eff6ff] px-2 cursor-pointer"
+                            className="pk-btn pk-btn-sm pk-btn-outline-primary px-2 cursor-pointer"
                           >
                             Edit
                           </button>

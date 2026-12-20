@@ -22,7 +22,7 @@ export async function GET(req) {
       claimsRes,
       linksRes,
       commRes,
-      catRes,
+      statusRes,
       needsActionRes,
       unopenedRes,
     ] = await Promise.all([
@@ -38,14 +38,14 @@ export async function GET(req) {
            COUNT(*) FILTER (WHERE status = 'approved')::int AS approved_apps,
            COALESCE(SUM(premium_amount + COALESCE(tax_fee_amount, 0)) FILTER (WHERE status = 'approved'), 0)::numeric AS payments_received
          FROM applications
-         WHERE agent_id = $1 ${dateFilter}`,
+         WHERE agent_id = $1 AND deleted_at IS NULL ${dateFilter}`,
         [agent.id]
       ),
       query(
         `SELECT COUNT(*)::int AS cnt
          FROM claims cl
          JOIN applications a ON a.id = cl.application_id
-         WHERE a.agent_id = $1`,
+         WHERE a.agent_id = $1 AND a.deleted_at IS NULL`,
         [agent.id]
       ),
       query(
@@ -59,12 +59,10 @@ export async function GET(req) {
         [agent.id]
       ),
       query(
-        `SELECT cat.name AS category_name, COUNT(*)::int AS cnt
-         FROM applications a
-         JOIN policies p ON p.id = a.policy_id
-         JOIN categories cat ON cat.id = p.category_id
-         WHERE a.agent_id = $1
-         GROUP BY cat.name`,
+        `SELECT status, COUNT(*)::int AS cnt
+         FROM applications
+         WHERE agent_id = $1 AND deleted_at IS NULL
+         GROUP BY status`,
         [agent.id]
       ),
       query(
@@ -100,7 +98,7 @@ export async function GET(req) {
         linksSent: linksRes.rows[0]?.cnt || 0,
         netEarnings: Number(commRes.rows[0]?.net_earnings || 0),
       },
-      appsByCategory: catRes.rows,
+      appsByStatus: statusRes.rows,
       needsAction: needsActionRes.rows,
       unopenedLinks: unopenedRes.rows,
     });

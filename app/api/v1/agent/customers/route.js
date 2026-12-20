@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 
@@ -42,10 +41,10 @@ export async function GET() {
     );
 
     const customers = res.rows.map((c) => {
-      let status = "New";
-      if (c.has_active_policy) status = "Active";
-      else if (c.has_application) status = "Applied";
-      else if (c.has_opened_link) status = "Opened";
+      let status = "New Customer";
+      if (c.has_active_policy) status = "Active Policyholder";
+      else if (c.has_application) status = "Policies Applied";
+      else if (c.has_opened_link) status = "Link Opened";
       return { ...c, status };
     });
 
@@ -95,16 +94,14 @@ export async function POST(req) {
       let linkedExisting = Boolean(customerId);
 
       if (!customerId) {
-        const hash = await bcrypt.hash("customer123", 10);
         const ins = await client.query(
           `INSERT INTO users (role, name, email, mobile, password_hash, basic_details, created_by, updated_by)
-           VALUES ('customer', $1, $2, $3, $4, $5, $6, $6)
+           VALUES ('customer', $1, $2, $3, NULL, $4, $5, $5)
            RETURNING id`,
           [
             name,
             email,
             mobile,
-            hash,
             JSON.stringify({ city: b.city || "", gender: b.gender || "Male", age: Number(b.age || 30) }),
             agent.id,
           ]

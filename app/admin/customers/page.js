@@ -26,23 +26,25 @@ export default function AdminCustomersPage() {
         c.email?.toLowerCase().includes(q) ||
         c.mobile?.toLowerCase().includes(q) ||
         c.user_code?.toLowerCase().includes(q) ||
-        c.basic_details?.city?.toLowerCase().includes(q)
+        c.basic_details?.city?.toLowerCase().includes(q) ||
+        c.agent_name?.toLowerCase().includes(q) ||
+        c.agent_code?.toLowerCase().includes(q) ||
+        c.agent_email?.toLowerCase().includes(q)
     );
   }, [customers, search]);
 
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-[#0f172a]">Registered Customers</h1>
-        <p className="text-xs text-[#64748b] mt-1">
-          View all policyholders, their contact details, applications, and active policies.
-        </p>
-      </div>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-xl font-bold">Customers</h1>
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-[#0f172a]">Registered Customers</h1>
+          <p className="text-xs text-[#64748b] mt-1">
+            View all policyholders, their contact details, applications, and active policies.
+          </p>
+        </div>
         <input
-          className="pk-input w-full sm:w-64 text-xs bg-white"
-          placeholder="Search name, email, mobile, ID..."
+          className="pk-input w-full sm:w-72 text-xs bg-white"
+          placeholder="Search name, email, mobile, ID, agent..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -55,6 +57,7 @@ export default function AdminCustomersPage() {
               <tr>
                 <th>Customer</th>
                 <th>User Code</th>
+                <th>Added By Agent</th>
                 <th>City</th>
                 <th>Applications</th>
                 <th>Active Policies</th>
@@ -65,13 +68,13 @@ export default function AdminCustomersPage() {
             <tbody className="text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-8 text-[#64748b]">
+                  <td colSpan={8} className="text-center py-8 text-[#64748b]">
                     Loading customers...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-8 text-[#64748b]">
+                  <td colSpan={8} className="text-center py-8 text-[#64748b]">
                     No customers found.
                   </td>
                 </tr>
@@ -88,6 +91,16 @@ export default function AdminCustomersPage() {
                       <span className="text-xs font-medium text-[#0f766e] bg-[#f0fdfa] border border-[#ccfbf1] px-2.5 py-0.5 rounded-full">
                         {c.user_code}
                       </span>
+                    </td>
+                    <td>
+                      {c.agent_name ? (
+                        <div>
+                          <div className="font-medium text-[#0f172a]">{c.agent_name}</div>
+                          <div className="text-xs text-[#64748b]">{c.agent_code || c.agent_email}</div>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-[#64748b]">—</span>
+                      )}
                     </td>
                     <td className="text-[#334155]">{c.basic_details?.city || "—"}</td>
                     <td className="font-semibold text-[#0f172a]">{c.applications_count}</td>
@@ -112,63 +125,71 @@ export default function AdminCustomersPage() {
         </div>
       </div>
 
-      {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-lg pk-modal overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0]">
-              <h2 className="text-base font-bold text-[#0f172a]">
-                {selected.name} ({selected.user_code})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6 space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <div className="text-xs text-[#64748b]">Email</div>
-                  <div className="font-semibold text-[#0f172a]">{selected.email}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-[#64748b]">Mobile</div>
-                  <div className="font-semibold text-[#0f172a]">{selected.mobile || "—"}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-[#64748b]">City</div>
-                  <div className="text-[#1e293b]">{selected.basic_details?.city || "—"}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-[#64748b]">DOB / Gender</div>
-                  <div className="text-[#1e293b]">
-                    {selected.basic_details?.dob || "—"} {selected.basic_details?.gender ? `• ${selected.basic_details.gender}` : ""}
+      {
+        selected && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
+            <div className="bg-white w-full max-w-lg pk-modal overflow-hidden">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0]">
+                <h2 className="text-base font-bold text-[#0f172a]">
+                  {selected.name} ({selected.user_code})
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+              <div className="p-6 space-y-3 text-sm">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <div className="text-xs text-[#64748b]">Email</div>
+                    <div className="font-semibold text-[#0f172a]">{selected.email}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-[#64748b]">Mobile</div>
+                    <div className="font-semibold text-[#0f172a]">{selected.mobile || "—"}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-[#64748b]">City</div>
+                    <div className="text-[#1e293b]">{selected.basic_details?.city || "—"}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-[#64748b]">Added By Agent</div>
+                    <div className="font-semibold text-[#0f172a]">
+                      {selected.agent_name ? `${selected.agent_name} (${selected.agent_code || "—"})` : "—"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-[#64748b]">DOB / Gender</div>
+                    <div className="text-[#1e293b]">
+                      {selected.basic_details?.dob || "—"} {selected.basic_details?.gender ? `• ${selected.basic_details.gender}` : ""}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-[#64748b]">Applications</div>
+                    <div className="font-semibold text-[#0f172a]">{selected.applications_count}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-[#64748b]">Active Policies</div>
+                    <div className="font-semibold text-[#0f766e]">{selected.active_policies_count}</div>
                   </div>
                 </div>
-                <div>
-                  <div className="text-xs text-[#64748b]">Applications</div>
-                  <div className="font-semibold text-[#0f172a]">{selected.applications_count}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-[#64748b]">Active Policies</div>
-                  <div className="font-semibold text-[#0f766e]">{selected.active_policies_count}</div>
-                </div>
+              </div>
+              <div className="flex justify-end px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="pk-btn bg-[#64748b] hover:bg-[#475569] text-white px-4 py-2 text-xs cursor-pointer"
+                >
+                  Close
+                </button>
               </div>
             </div>
-            <div className="flex justify-end px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="pk-btn bg-[#64748b] hover:bg-[#475569] text-white px-4 py-2 text-xs cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )
+      }
+    </div >
   );
 }

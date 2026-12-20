@@ -34,7 +34,23 @@ export default function AgentCompaniesPage() {
   }
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    fetch("/api/v1/agent/companies")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active) return;
+        if (Array.isArray(d.companies)) setCompanies(d.companies);
+        if (Array.isArray(d.availableCompanies)) {
+          setAvailable(d.availableCompanies);
+          setCompanyId(d.availableCompanies[0]?.id ? String(d.availableCompanies[0].id) : "");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -138,7 +154,9 @@ export default function AgentCompaniesPage() {
             const badgeCls =
               st === "approved"
                 ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
-                : "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]";
+                : st === "rejected"
+                ? "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]"
+                : "bg-[#f3e8ff] text-[#6b21a8] border border-[#d8b4fe]";
             return (
               <div key={c.id} className="pk-card p-5 flex flex-col justify-between space-y-4">
                 <div>
@@ -167,9 +185,29 @@ export default function AgentCompaniesPage() {
                   >
                     View Policies
                   </Link>
+                ) : st === "rejected" ? (
+                  <div className="space-y-2">
+                    {c.reject_reason && (
+                      <div className="text-xs text-[#991b1b] bg-[#fef2f2] border border-[#fecaca] rounded-[9px] px-3 py-2">
+                        Reason: {c.reject_reason}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompanyId(String(c.id));
+                        setAgentCode(c.agent_code || "");
+                        setReqError("");
+                        setReqOpen(true);
+                      }}
+                      className="pk-btn pk-btn-primary w-full py-2 text-xs cursor-pointer"
+                    >
+                      Re-apply
+                    </button>
+                  </div>
                 ) : (
-                  <div className="text-center text-xs font-medium text-[#64748b] bg-[#f8fafc] border border-[#e2e8f0] rounded-[9px] py-2">
-                    {st === "pending" ? "Awaiting Admin Approval" : "Partnership Rejected"}
+                  <div className="text-center text-xs font-medium text-[#6b21a8] bg-[#f3e8ff]/60 border border-[#d8b4fe] rounded-[9px] py-2">
+                    Awaiting Admin Approval
                   </div>
                 )}
               </div>

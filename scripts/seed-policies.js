@@ -95,18 +95,31 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
       {
         company: "LIC",
         cat: "health",
-        uin: "512N299V01",
-        name: "LIC Arogya Rakshak Health Shield",
-        coverage: 1000000,
-        premium: 16800,
+        uin: "512N318V01",
+        name: "LIC Arogya Rakshak",
+        coverage: 500000,
+        premium: 9800,
         term_months: 12,
-        free_look_days: 15,
+        free_look_days: 30,
         commission_rate: 12,
-        benefits: "Fixed-benefit hospital cash, major surgical benefit, day-care procedures, and ambulance cover with No Claim Benefit.",
-        exclusions: "Pre-existing diseases for 48 months; cosmetic procedures; self-inflicted injuries.",
-        terms: "Annual renewal with 5% auto-step-up in initial daily benefit for 3 years.",
-        eligibility_rules: { minAge: 18, maxAge: 65, minIncome: 200000 },
-        product_details: { cashlessNetwork: "Pan-India", waitingPeriodDays: 90 },
+        benefits:
+          "Fixed Daily Hospital Cash Benefit (₹2,500–₹10,000/day, doubled in ICU)\nMajor Surgical Benefit up to 100x Daily Benefit irrespective of actual bill\nDaycare & Other Surgical Benefits\nAuto Step-Up Benefit: 5% annual increase in Daily Benefit\nNo-Claim Benefit: 5% addition every 3 claim-free years\nAmbulance & Health Check-up benefit\nPremium Waiver for 1 year after Major Surgery\nTax benefit u/s 80D",
+        exclusions:
+          "90-day general waiting period (except accidental injury)\n24-month waiting period for listed surgeries\nPre-existing conditions during 48-month waiting period\nPregnancy/childbirth unless ectopic\nCosmetic or dental treatment\nSelf-inflicted injury or substance abuse\nTreatment outside India",
+        terms: "Renewable up to age 80 (principal insured) and 25 (children). Grace period 30 days.",
+        eligibility_rules: { minAge: 18, maxAge: 65, minIncome: 100000 },
+        product_details: {
+          coverType: "Individual / Family",
+          csr: "98.5%",
+          paymentFrequency: "Yearly / Half-Yearly",
+          gstPercent: 18,
+          copayText: "Not applicable (Fixed-benefit payout)",
+          claimProcess:
+            "Submit discharge summary, hospital bills & claim form within 30 days of discharge. Fixed benefit paid directly to bank account.",
+          cashlessNetwork: "Pan-India",
+          waitingPeriodDays: 90,
+        },
+        brochure: "LIC_Arogya_Rakshak.pdf",
       },
 
       // HDFC ERGO (6 policies)
@@ -124,7 +137,17 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
         exclusions: "Driving without valid license, under influence of alcohol/drugs, consequential damage, electrical/mechanical breakdown.",
         terms: "Up to 2 zero-depreciation claims per policy year; NCB protection available.",
         eligibility_rules: { vehicleAgeMaxYears: 5, vehicleType: "Four-Wheeler" },
-        product_details: { cashlessGarages: "8,500+", roadsideAssistance: true, zeroDep: true },
+        product_details: {
+          coverType: "Comprehensive + Zero Dep",
+          csr: "98.5%",
+          paymentFrequency: "Yearly",
+          gstPercent: 18,
+          copayText: "₹1,000 compulsory deductible",
+          claimProcess: "Self-video survey on HDFC ERGO mobile app; cashless repair across 8,500+ garages.",
+          cashlessGarages: "8,500+",
+          roadsideAssistance: true,
+          zeroDep: true,
+        },
       },
       {
         company: "HDFC",
@@ -140,23 +163,46 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
         exclusions: "Wear and tear, racing/speed testing, riding without valid DL.",
         terms: "Instant digital policy issuance with 50% NCB transfer.",
         eligibility_rules: { vehicleAgeMaxYears: 10, vehicleType: "Two-Wheeler" },
-        product_details: { personalAccidentCover: "₹15,00,000", instantIssuance: true },
+        product_details: {
+          coverType: "Comprehensive Two-Wheeler",
+          csr: "98.5%",
+          paymentFrequency: "Yearly / Multi-Year",
+          gstPercent: 18,
+          copayText: "₹100 compulsory deductible",
+          claimProcess: "Instant digital claim via HDFC ERGO app with cashless garage settlement.",
+          personalAccidentCover: "₹15,00,000",
+          instantIssuance: true,
+        },
       },
       {
         company: "HDFC",
         cat: "health",
-        uin: "146N104V02",
-        name: "HDFC ERGO Optima Secure Health",
-        coverage: 2000000,
-        premium: 21500,
+        uin: "HDFHLIP22156V022122",
+        name: "HDFC ERGO Optima Secure",
+        coverage: 1500000,
+        premium: 22400,
         term_months: 12,
         free_look_days: 15,
         commission_rate: 15,
-        benefits: "2X coverage from Day 1 (Secure Benefit), 100% automatic restore, zero deductions on non-medical consumables, and annual health check-up.",
-        exclusions: "30-day initial waiting period (except accidents); 24-month specific illness waiting; 36-month PED waiting.",
-        terms: "Cashless hospitalization across 13,000+ network hospitals with lifelong renewability.",
+        benefits:
+          "2X Coverage from Day 1 (100% Base + 100% Secure Benefit automatically)\nPlus Benefit: 50% bonus every year up to 100% irrespective of claims\nZero Room-Rent & ICU capping (any room category)\nProtect Benefit: Covers non-medical consumables (gloves, PPE, syringes)\nPre (60 days) & Post (180 days) hospitalization expenses\nUnlimited 100% Automatic Restoration\nPreventive health check-up & E-opinion for critical illness\nTax benefit u/s 80D",
+        exclusions:
+          "30-day initial waiting period\n24-month specific illness waiting period\n36-month pre-existing disease waiting period\nCosmetic surgery & infertility/IVF\nAlcohol/drug rehabilitation\nExperimental/unproven procedures\nAdventure sports injuries",
+        terms: "Pre-policy medical screening required for age 46+ or declared PED. Lifelong renewability with portability support.",
         eligibility_rules: { minAge: 18, maxAge: 65, minIncome: 300000 },
-        product_details: { networkHospitals: "13,000+", roomRentLimit: "No Capping", restoreBenefit: "100%" },
+        product_details: {
+          coverType: "Individual / Family Floater",
+          csr: "98.5%",
+          paymentFrequency: "Yearly / Multi-Year (2 or 3 Years)",
+          gstPercent: 18,
+          copayText: "0% Co-pay across all ages",
+          claimProcess:
+            "Cashless pre-authorization within 2 hours across 13,000+ hospitals; reimbursement settled within 7 working days via app.",
+          networkHospitals: "13,000+",
+          roomRentLimit: "No Capping",
+          restoreBenefit: "100%",
+        },
+        brochure: "HDFC_Optima_Secure.pdf",
       },
       {
         company: "HDFC",
@@ -243,18 +289,60 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
       {
         company: "ICICI",
         cat: "health",
-        uin: "115N091V02",
-        name: "ICICI Lombard Complete Health Elevate",
-        coverage: 1500000,
-        premium: 17900,
+        uin: "ICIHLIP25011V012425",
+        name: "ICICI Lombard Elevate Super Health",
+        coverage: 2000000,
+        premium: 25900,
         term_months: 12,
         free_look_days: 15,
         commission_rate: 15,
-        benefits: "Unlimited sum insured reset, inflation shield, air ambulance, and 24x7 tele-consultation via IL TakeCare app.",
-        exclusions: "30-day initial waiting; 2-year specific disease waiting; 3-year PED waiting.",
-        terms: "No room rent capping; 100% cashless approval within 4 hours.",
-        eligibility_rules: { minAge: 18, maxAge: 65, minIncome: 300000 },
-        product_details: { unlimitedReset: true, teleConsult: true },
+        benefits:
+          "Infinite Sum Insured option (unlimited claim amount for one claim in lifetime)\nPower Booster: 100% cumulative bonus every year regardless of claims\nJumpstart Rider: Reduces PED waiting period from 3 years to just 30 days (for Asthma/BP/Diabetes)\nReset Benefit: Unlimited 100% restoration for related & unrelated illnesses\nZero room-rent restriction & consumables covered\nAir ambulance & worldwide emergency cover\nWellness & fitness reward discounts up to 30%\nTax benefit u/s 80D",
+        exclusions:
+          "30-day initial waiting period\n24-month specific illness waiting period\n36-month PED waiting period (unless Jumpstart opted)\nCosmetic or aesthetic procedures\nInfertility & assisted reproduction\nDrug/alcohol abuse\nUnproven treatments",
+        terms: "Lifelong renewability. Optional maternity & newborn cover available. Grace period 30 days.",
+        eligibility_rules: { minAge: 18, maxAge: 65, minIncome: 400000 },
+        product_details: {
+          coverType: "Individual / Family Floater",
+          csr: "98.5%",
+          paymentFrequency: "Yearly / Half-Yearly / Monthly",
+          gstPercent: 18,
+          copayText: "0% Co-pay",
+          claimProcess:
+            "100% digital cashless claims via IL TakeCare app across 10,000+ hospitals; 15-day reimbursement SLA.",
+          unlimitedReset: true,
+          teleConsult: true,
+        },
+        brochure: "ICICI_Elevate_Health.pdf",
+      },
+      {
+        company: "BAJAJ",
+        cat: "health",
+        uin: "BAJHLIP23045V042223",
+        name: "Bajaj Allianz Health Guard Gold",
+        coverage: 1200000,
+        premium: 20500,
+        term_months: 12,
+        free_look_days: 15,
+        commission_rate: 15,
+        benefits:
+          "Cashless hospitalization across 8,000+ network hospitals\n100% Sum Insured Refill for unrelated illnesses\nPre (60 days) & Post (90 days) hospitalization expenses\nMaternity & Newborn baby cover (after waiting period)\nBariatric surgery & Ayurvedic/Homeopathic inpatient cover\nConvalescence benefit of ₹5,000 on 10+ day stay\nFree preventive health check-up every 3 years\nTax deduction u/s 80D",
+        exclusions:
+          "30-day initial waiting period\n24-month specific disease waiting period\n36-month pre-existing disease waiting period\nCosmetic or dental treatment (unless accidental)\nSubstance abuse or self-harm\nUnproven experimental therapies\nWar or nuclear perils",
+        terms: "Lifelong renewability. 10% cumulative bonus per claim-free year up to 100%. Grace period 30 days.",
+        eligibility_rules: { minAge: 18, maxAge: 65, minIncome: 250000 },
+        product_details: {
+          coverType: "Individual / Family Floater",
+          csr: "99.04%",
+          paymentFrequency: "Yearly / Multi-Year",
+          gstPercent: 18,
+          copayText: "0% Co-pay for metro/non-metro zones",
+          claimProcess:
+            "60-minute cashless pre-authorization at network hospitals; 10-day reimbursement via Caringly Yours app.",
+          networkHospitals: "8,000+",
+          maternityCover: true,
+        },
+        brochure: "Bajaj_Health_Guard_Gold.pdf",
       },
       {
         company: "ICICI",
@@ -388,21 +476,34 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
       },
     ];
 
-    let inserted = 0;
+    let upserted = 0;
     for (const p of policies) {
       const companyId = compByCode[p.company];
       const categoryId = catByName[p.cat];
       if (!companyId || !categoryId) continue;
 
-      const exists = await client.query(`SELECT id FROM policies WHERE uin = $1 LIMIT 1`, [p.uin]);
-      if (exists.rows.length > 0) continue;
+      const brochurePath = p.brochure ? `/brochures/${p.brochure}` : `/brochures/${p.uin}.pdf`;
 
       await client.query(
         `INSERT INTO policies (
           company_id, category_id, uin, name, coverage, premium, term_months,
           free_look_days, benefits, exclusions, terms, commission_rate,
           eligibility_rules, product_details, brochure_path, status, created_by, updated_by
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'active',$16,$16)`,
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'active',$16,$16)
+        ON CONFLICT (uin) DO UPDATE SET
+          name = EXCLUDED.name,
+          coverage = EXCLUDED.coverage,
+          premium = EXCLUDED.premium,
+          term_months = EXCLUDED.term_months,
+          free_look_days = EXCLUDED.free_look_days,
+          benefits = EXCLUDED.benefits,
+          exclusions = EXCLUDED.exclusions,
+          terms = EXCLUDED.terms,
+          eligibility_rules = EXCLUDED.eligibility_rules,
+          product_details = EXCLUDED.product_details,
+          brochure_path = EXCLUDED.brochure_path,
+          status = 'active',
+          updated_by = EXCLUDED.updated_by`,
         [
           companyId,
           categoryId,
@@ -418,15 +519,15 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
           p.commission_rate,
           JSON.stringify(p.eligibility_rules),
           JSON.stringify(p.product_details),
-          `/brochures/${p.uin}.pdf`,
+          brochurePath,
           adminId,
         ]
       );
-      inserted++;
+      upserted++;
     }
 
     await client.query("COMMIT");
-    console.log(`Inserted ${inserted} detailed policies across ${compRes.rows.length} companies.`);
+    console.log(`Upserted ${upserted} detailed policies across ${compRes.rows.length} companies.`);
   } catch (err) {
     await client.query("ROLLBACK");
     console.error("Failed to seed policies:", err.message);

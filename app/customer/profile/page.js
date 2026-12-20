@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function customerProfilePage() {
+export default function CustomerProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState(null);
   const [editing, setEditing] = useState(false);

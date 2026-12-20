@@ -205,12 +205,6 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                <div className="flex tems-center justify-end pt-0.5">
-                  <a href="/forgot-password" className="text-xs font-medium text-[#0d7c66] hover:underline">
-                    Forgot Password?
-                  </a>
-                </div>
-
                 <button
                   disabled={loading}
                   className="w-full bg-gradient-to-br from-[#0f766e] to-[#0d9488] hover:from-[#115e59] hover:to-[#0f766e] text-white rounded-[9px] py-2.5 text-sm font-semibold flex items-center justify-center gap-2 transition shadow-sm disabled:opacity-60"

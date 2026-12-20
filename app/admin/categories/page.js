@@ -49,7 +49,20 @@ export default function AdminCategoriesPage() {
   }
 
   useEffect(() => {
-    loadCategories();
+    let active = true;
+    fetch("/api/v1/admin/categories")
+      .then((r) => r.json())
+      .then((data) => {
+        if (active && Array.isArray(data.categories)) {
+          setCategories(data.categories);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   function openAdd() {
@@ -184,7 +197,7 @@ export default function AdminCategoriesPage() {
                 <button
                   type="button"
                   onClick={() => openEdit(cat)}
-                  className="flex-1 pk-btn pk-btn-sm border border-[#2563eb] text-[#2563eb] hover:bg-[#eff6ff] cursor-pointer"
+                  className="flex-1 pk-btn pk-btn-sm pk-btn-outline-primary cursor-pointer"
                 >
                   Edit
                 </button>

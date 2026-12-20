@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
+import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 
 export async function GET(_req, context) {
@@ -138,18 +138,43 @@ export async function DELETE(_req, context) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
-    const countRes = await query(
-      `SELECT COUNT(*)::int AS cnt FROM policies WHERE company_id = $1 AND deleted_at IS NULL`,
-      [id]
-    );
-    if (countRes.rows[0]?.cnt > 0) {
-      return NextResponse.json(
-        { message: "Companies with linked policies cannot be deleted." },
-        { status: 400 }
-      );
-    }
 
-    await query(`DELETE FROM companies WHERE id = $1`, [id]);
+    await withTransaction(async (client) => {
+      const refRes = await client.query(
+        `SELECT (
+           EXISTS (
+             SELECT 1 FROM applications a
+             JOIN policies p ON p.id = a.policy_id
+             WHERE p.company_id = $1
+           ) OR EXISTS (
+             SELECT 1 FROM shared_link_policies slp
+             JOIN policies p ON p.id = slp.policy_id
+             WHERE p.company_id = $1
+           )
+         ) AS has_refs`,
+        [id]
+      );
+
+      if (refRes.rows[0]?.has_refs) {
+        await client.query(
+          `UPDATE agent_companies SET deleted_at = NOW(), deleted_by = $1 WHERE company_id = $2 AND deleted_at IS NULL`,
+          [admin.id, id]
+        );
+        await client.query(
+          `UPDATE policies SET status = 'disabled', deleted_at = NOW(), deleted_by = $1 WHERE company_id = $2 AND deleted_at IS NULL`,
+          [admin.id, id]
+        );
+        await client.query(
+          `UPDATE companies SET is_active = false, deleted_at = NOW(), deleted_by = $1 WHERE id = $2`,
+          [admin.id, id]
+        );
+      } else {
+        await client.query(`DELETE FROM agent_companies WHERE company_id = $1`, [id]);
+        await client.query(`DELETE FROM policies WHERE company_id = $1`, [id]);
+        await client.query(`DELETE FROM companies WHERE id = $1`, [id]);
+      }
+    });
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("admin/companies/[id] DELETE error:", err);

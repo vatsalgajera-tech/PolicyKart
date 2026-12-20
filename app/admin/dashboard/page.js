@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import StatusPieChart from "@/components/charts/StatusPieChart";
 
 export default function AdminDashboardPage() {
   const [range, setRange] = useState("all");
@@ -20,7 +21,18 @@ export default function AdminDashboardPage() {
   }
 
   useEffect(() => {
-    loadDashboard();
+    let active = true;
+    fetch(`/api/v1/admin/dashboard?range=${range}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (active) setData(d);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [range]);
 
   const s = data?.stats || {};
@@ -63,42 +75,60 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* 6 Stat Cards */}
+      {/* 6 Stat Cards (clickable) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="pk-card pk-stat-card p-4">
+        <Link
+          href="/admin/agents"
+          className="pk-card pk-stat-card p-4 block cursor-pointer hover:border-[#0f766e]/40 hover:shadow-md transition"
+        >
           <div className="text-xs text-[#64748b]">Agents</div>
           <div className="text-2xl font-bold text-[#0f172a] mt-1">{loading ? "—" : s.agents}</div>
           <div className="text-[11px] text-[#64748b] mt-0.5">{s.pendingAgents || 0} pending</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link
+          href="/admin/customers"
+          className="pk-card pk-stat-card p-4 block cursor-pointer hover:border-[#0f766e]/40 hover:shadow-md transition"
+        >
           <div className="text-xs text-[#64748b]">Customers</div>
           <div className="text-2xl font-bold text-[#0f172a] mt-1">{loading ? "—" : s.customers}</div>
           <div className="text-[11px] text-[#64748b] mt-0.5">Across all agents</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link
+          href="/admin/applications"
+          className="pk-card pk-stat-card p-4 block cursor-pointer hover:border-[#0f766e]/40 hover:shadow-md transition"
+        >
           <div className="text-xs text-[#64748b]">Applications</div>
           <div className="text-2xl font-bold text-[#0f172a] mt-1">{loading ? "—" : s.applications}</div>
           <div className="text-[11px] text-[#64748b] mt-0.5">{s.pendingApps || 0} pending review</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link
+          href="/admin/claims"
+          className="pk-card pk-stat-card p-4 block cursor-pointer hover:border-[#0f766e]/40 hover:shadow-md transition"
+        >
           <div className="text-xs text-[#64748b]">Claims</div>
           <div className="text-2xl font-bold text-[#0f172a] mt-1">{loading ? "—" : s.claims}</div>
           <div className="text-[11px] text-[#64748b] mt-0.5">{s.openClaims || 0} open</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4 border-[#99f6e4] bg-[#f0fdfa]/40">
+        </Link>
+        <Link
+          href="/admin/payments"
+          className="pk-card pk-stat-card p-4 border-[#99f6e4] bg-[#f0fdfa]/40 block cursor-pointer hover:border-[#0f766e]/50 hover:shadow-md transition"
+        >
           <div className="text-xs text-[#64748b]">Premium Collected</div>
           <div className="text-2xl font-bold text-[#0f766e] mt-1">
             ₹{Number(s.premiumCollected || 0).toLocaleString("en-IN")}
           </div>
           <div className="text-[11px] text-[#64748b] mt-0.5">Successful payments</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link
+          href="/admin/platform-revenue"
+          className="pk-card pk-stat-card p-4 block cursor-pointer hover:border-[#0f766e]/40 hover:shadow-md transition"
+        >
           <div className="text-xs text-[#64748b]">Platform Revenue</div>
           <div className="text-2xl font-bold text-[#0f766e] mt-1">
             ₹{Number(s.platformRevenue || 0).toLocaleString("en-IN")}
           </div>
           <div className="text-[11px] text-[#64748b] mt-0.5">Reg fees + charges</div>
-        </div>
+        </Link>
       </div>
 
       {/* Charts Row */}
@@ -126,22 +156,8 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-5 pk-card p-5">
-          <h2 className="text-sm font-bold text-[#0f172a] mb-4">Applications by Status</h2>
-          {!data?.appsByStatus?.length ? (
-            <div className="h-40 flex items-center justify-center text-xs text-[#64748b]">
-              No applications yet.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {data.appsByStatus.map((st) => (
-                <div key={st.status} className="flex items-center justify-between text-xs border-b border-[#f1f5f9] pb-2">
-                  <span className="font-semibold capitalize text-[#334155]">{st.status}</span>
-                  <span className="font-bold text-[#0f766e]">{st.cnt}</span>
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="lg:col-span-5">
+          <StatusPieChart items={data?.appsByStatus || []} title="Applications by Status" />
         </div>
       </div>
 
@@ -157,37 +173,39 @@ export default function AdminDashboardPage() {
           {!data?.pendingAgents?.length ? (
             <p className="text-xs text-[#64748b]">No pending agent verifications.</p>
           ) : (
-            <table className="w-full text-left border-collapse pk-table text-xs">
-              <thead>
-                <tr>
-                  <th>Agent</th>
-                  <th>Companies</th>
-                  <th>Fee</th>
-                  <th className="text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.pendingAgents.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      <div className="font-semibold text-[#0f172a]">{a.name}</div>
-                      <div className="text-[#64748b]">{a.email}</div>
-                    </td>
-                    <td>{a.companies_count} selected</td>
-                    <td>
-                      <span className="pk-badge bg-[#d1fae5] text-[#065f46]">
-                        {a.reg_fee_status === "success" ? "Success" : "Pending"}
-                      </span>
-                    </td>
-                    <td className="text-right">
-                      <Link href="/admin/agents" className="pk-btn pk-btn-sm pk-btn-primary">
-                        Verify Now
-                      </Link>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse pk-table text-xs">
+                <thead>
+                  <tr>
+                    <th>Agent</th>
+                    <th>Companies</th>
+                    <th>Fee</th>
+                    <th className="text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.pendingAgents.map((a) => (
+                    <tr key={a.id}>
+                      <td>
+                        <div className="font-semibold text-[#0f172a]">{a.name}</div>
+                        <div className="text-[#64748b]">{a.email}</div>
+                      </td>
+                      <td>{a.companies_count} selected</td>
+                      <td>
+                        <span className="pk-badge bg-[#d1fae5] text-[#065f46]">
+                          {a.reg_fee_status === "success" ? "Success" : "Pending"}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <Link href="/admin/agents" className="pk-btn pk-btn-sm pk-btn-primary">
+                          Verify Now
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 
@@ -201,31 +219,33 @@ export default function AdminDashboardPage() {
           {!data?.topAgents?.length ? (
             <p className="text-xs text-[#64748b]">No approved agents yet.</p>
           ) : (
-            <table className="w-full text-left border-collapse pk-table text-xs">
-              <thead>
-                <tr>
-                  <th>Agent</th>
-                  <th>Policies Sold</th>
-                  <th>Premium Collected</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.topAgents.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      <div className="font-semibold text-[#0f172a]">{a.name}</div>
-                      <div className="text-[#64748b]">{a.basic_details?.agencyName || "Individual Advisor"}</div>
-                    </td>
-                    <td>{a.policies_sold}</td>
-                    <td className="font-semibold">₹{Number(a.premium_collected || 0).toLocaleString("en-IN")}</td>
-                    <td>
-                      <span className="pk-badge bg-[#d1fae5] text-[#065f46]">Approved</span>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse pk-table text-xs">
+                <thead>
+                  <tr>
+                    <th>Agent</th>
+                    <th>Policies Sold</th>
+                    <th>Premium Collected</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.topAgents.map((a) => (
+                    <tr key={a.id}>
+                      <td>
+                        <div className="font-semibold text-[#0f172a]">{a.name}</div>
+                        <div className="text-[#64748b]">{a.basic_details?.agencyName || "Individual Advisor"}</div>
+                      </td>
+                      <td>{a.policies_sold}</td>
+                      <td className="font-semibold">₹{Number(a.premium_collected || 0).toLocaleString("en-IN")}</td>
+                      <td>
+                        <span className="pk-badge bg-[#d1fae5] text-[#065f46]">Approved</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>

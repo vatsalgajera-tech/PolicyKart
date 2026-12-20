@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import { CUSTOMER_STATUS_META } from "@/lib/statuses";
 
 const EMPTY_FORM = {
   name: "",
@@ -23,15 +24,16 @@ const EMPTY_FORM = {
   notes: "",
 };
 
+const INSURANCE_OPTIONS = [
+  { key: "Life", label: "Life", desc: "Term & protection" },
+  { key: "Vehicle", label: "Vehicle", desc: "Car, bike & EV" },
+  { key: "Health", label: "Health", desc: "Medical & family" },
+];
+
 function StatusBadge({ status }) {
-  const s = (status || "New").toLowerCase();
-  const cls =
-    s === "active"
-      ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
-      : s === "applied" || s === "opened"
-        ? "bg-[#ede9fe] text-[#5b21b6] border border-[#ddd6fe]"
-        : "bg-[#e0f2fe] text-[#075985] border border-[#bae6fd]";
-  return <span className={`pk-badge ${cls}`}>{status}</span>;
+  const s = status || "New Customer";
+  const cls = CUSTOMER_STATUS_META[s] || CUSTOMER_STATUS_META["New Customer"];
+  return <span className={`pk-badge ${cls}`}>{s}</span>;
 }
 
 export default function AgentCustomersPage() {
@@ -41,6 +43,7 @@ export default function AgentCustomersPage() {
   const [statusFilter, setStatusFilter] = useState("All");
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -58,7 +61,20 @@ export default function AgentCustomersPage() {
   }
 
   useEffect(() => {
-    loadCustomers();
+    let active = true;
+    fetch("/api/v1/agent/customers")
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && Array.isArray(d.customers)) {
+          setCustomers(d.customers);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -69,12 +85,14 @@ export default function AgentCustomersPage() {
       return (
         c.name?.toLowerCase().includes(q) ||
         c.mobile?.toLowerCase().includes(q) ||
-        c.email?.toLowerCase().includes(q)
+        c.email?.toLowerCase().includes(q) ||
+        c.user_code?.toLowerCase().includes(q)
       );
     });
   }, [customers, search, statusFilter]);
 
   function openAdd() {
+    setEditingCustomer(null);
     setForm(EMPTY_FORM);
     setError("");
     setModalOpen(true);
@@ -82,15 +100,16 @@ export default function AgentCustomersPage() {
 
   function openEdit(c) {
     const req = c.requirements || {};
+    setEditingCustomer(c);
     setForm({
       name: c.name || "",
       mobile: c.mobile || "",
       email: c.email || "",
-      age: String(req.age ?? 30),
-      gender: req.gender || "Male",
+      age: String(req.age ?? c.basic_details?.age ?? 30),
+      gender: req.gender || c.basic_details?.gender || "Male",
       city: req.city || c.basic_details?.city || "Mumbai",
       income: String(req.income ?? 600000),
-      types: Array.isArray(req.types) ? req.types : ["Life"],
+      types: Array.isArray(req.types) && req.types.length > 0 ? req.types : ["Health"],
       vehicleType: req.vehicle?.type || "Private Car",
       vehicleRegNo: req.vehicle?.regNo || "",
       vehicleAge: String(req.vehicle?.age ?? 2),
@@ -104,6 +123,25 @@ export default function AgentCustomersPage() {
     setModalOpen(true);
   }
 
+  function fillDemo() {
+    setForm({
+      ...EMPTY_FORM,
+      name: "Rahul Sharma",
+      mobile: "9876543210",
+      email: "rahul.sharma@example.com",
+      age: "30",
+      gender: "Male",
+      city: "Mumbai",
+      income: "600000",
+      types: ["Life", "Health"],
+      membersCount: "1",
+      hasPed: false,
+      occupation: "Salaried",
+      isSmoker: false,
+      notes: "Interested in term life + family health floater.",
+    });
+  }
+
   function toggleType(t) {
     setForm((prev) => ({
       ...prev,
@@ -115,6 +153,10 @@ export default function AgentCustomersPage() {
 
   async function handleSave(e) {
     e.preventDefault();
+    if (!form.name.trim() || !form.mobile.trim()) {
+      setError("Full Name and Mobile Number are required.");
+      return;
+    }
     if (form.types.length === 0) {
       setError("Select at least one required insurance type.");
       return;
@@ -126,18 +168,28 @@ export default function AgentCustomersPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: form.name,
-          mobile: form.mobile,
-          email: form.email,
+          name: form.name.trim(),
+          mobile: form.mobile.trim(),
+          email: form.email.trim(),
           age: Number(form.age),
           gender: form.gender,
-          city: form.city,
+          city: form.city.trim(),
           income: Number(form.income),
           types: form.types,
-          vehicle: { type: form.vehicleType, regNo: form.vehicleRegNo, age: Number(form.vehicleAge) },
-          health: { members: Number(form.membersCount), hasPed: form.hasPed },
-          life: { occupation: form.occupation, isSmoker: form.isSmoker },
-          notes: form.notes,
+          vehicle: {
+            type: form.vehicleType,
+            regNo: form.vehicleRegNo.trim(),
+            age: Number(form.vehicleAge),
+          },
+          health: {
+            members: Number(form.membersCount),
+            hasPed: form.hasPed,
+          },
+          life: {
+            occupation: form.occupation.trim(),
+            isSmoker: form.isSmoker,
+          },
+          notes: form.notes.trim(),
         }),
       });
       const data = await res.json();
@@ -163,7 +215,7 @@ export default function AgentCustomersPage() {
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">My Customers</h1>
           <p className="text-xs text-[#64748b] mt-1">
-            Add and manage your customers, insurance requirements, and policy share links.
+            Add and manage your customers, insurance requirements, and eligibility-filtered policy share links.
           </p>
         </div>
 
@@ -174,14 +226,14 @@ export default function AgentCustomersPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="All">All Statuses</option>
-            <option value="New">New</option>
-            <option value="Opened">Opened</option>
-            <option value="Applied">Applied</option>
-            <option value="Active">Active</option>
+            <option value="New Customer">New Customer</option>
+            <option value="Link Opened">Link Opened</option>
+            <option value="Policies Applied">Policies Applied</option>
+            <option value="Active Policyholder">Active Policyholder</option>
           </select>
           <input
-            className="pk-input text-xs bg-white w-44"
-            placeholder="Search name, mobile..."
+            className="pk-input text-xs bg-white w-52"
+            placeholder="Search name, mobile, email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -221,11 +273,15 @@ export default function AgentCustomersPage() {
             <tbody className="text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="text-center py-8 text-[#64748b]">Loading customers...</td>
+                  <td colSpan={5} className="text-center py-8 text-[#64748b]">
+                    Loading customers...
+                  </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="text-center py-8 text-[#64748b]">No customers found.</td>
+                  <td colSpan={5} className="text-center py-8 text-[#64748b]">
+                    No customers found.
+                  </td>
                 </tr>
               ) : (
                 filtered.map((c) => {
@@ -252,7 +308,7 @@ export default function AgentCustomersPage() {
                           {types.map((t) => (
                             <span
                               key={t}
-                              className="px-2 py-0.5 rounded bg-[#f8fafc] border border-[#e2e8f0] text-xs font-medium text-[#334155]"
+                              className="px-2 py-0.5 rounded bg-[#f0fdfa] border border-[#ccfbf1] text-xs font-medium text-[#0f766e]"
                             >
                               {t}
                             </span>
@@ -265,7 +321,7 @@ export default function AgentCustomersPage() {
                       <td className="text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <Link
-                            href="/agent/control-panel"
+                            href={`/agent/control-panel?customerId=${c.id}`}
                             className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer"
                           >
                             Send Link
@@ -274,7 +330,7 @@ export default function AgentCustomersPage() {
                             type="button"
                             title="Edit Customer"
                             onClick={() => openEdit(c)}
-                            className="pk-btn pk-btn-sm border border-[#93c5fd] text-[#2563eb] hover:bg-[#eff6ff] px-2 cursor-pointer"
+                            className="pk-btn pk-btn-sm pk-btn-outline-primary px-2.5 cursor-pointer"
                           >
                             Edit
                           </button>
@@ -311,105 +367,253 @@ export default function AgentCustomersPage() {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
           <div className="bg-white w-full max-w-3xl pk-modal flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0]">
-              <h2 className="text-lg font-bold text-[#0f172a]">Add Customer</h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] bg-[#f8fafc]">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-[10px] bg-[#f0fdfa] border border-[#ccfbf1] text-[#0f766e] flex items-center justify-center shrink-0">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM3 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 019.374 21c-2.331 0-4.512-.645-6.374-1.766z" />
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#0f172a]">
+                    {editingCustomer ? `Edit Customer — ${editingCustomer.name}` : "Add Customer"}
+                  </h2>
+                  <p className="text-xs text-[#64748b]">
+                    Enter customer profile &amp; insurance preferences
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {!editingCustomer && (
+                  <button
+                    type="button"
+                    onClick={fillDemo}
+                    className="pk-btn pk-btn-sm border border-[#5eead4] bg-[#f0fdfa] hover:bg-[#ccfbf1]/50 text-[#0f766e] px-3 py-1.5 text-xs cursor-pointer"
+                  >
+                    Demo Fill
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer px-1"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
-            <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-4 text-sm">
-              <div className="bg-[#e0f2fe] border border-[#bae6fd] text-[#075985] rounded-[9px] px-3.5 py-2.5 text-xs">
-                <strong>Duplicate Guard (CUS-4):</strong> If mobile number already exists in PolicyKart, that customer is linked to your list instead of creating a duplicate!
+            <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-5 text-sm">
+              {!editingCustomer && (
+                <div className="bg-[#f0fdfa] border border-[#ccfbf1] text-[#0f766e] rounded-[9px] px-3.5 py-2.5 text-xs">
+                  <strong>Duplicate Guard:</strong> If this mobile number already exists in PolicyKart, that customer is linked to your list instead of creating a duplicate.
+                </div>
+              )}
+
+              {/* Section 1: Basic Information */}
+              <div className="space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#64748b]">
+                  1. Personal &amp; Financial Profile
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1">Full Name *</label>
+                    <input
+                      className="pk-input w-full"
+                      placeholder="e.g. Princy Vekariya"
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1">Mobile Number *</label>
+                    <div className="flex">
+                      <span className="inline-flex items-center px-2.5 rounded-l-[9px] border border-r-0 border-[#cbd5e1] bg-[#f8fafc] text-xs font-medium text-[#64748b]">
+                        +91
+                      </span>
+                      <input
+                        className="pk-input w-full !rounded-l-none"
+                        placeholder="10-digit mobile number"
+                        value={form.mobile}
+                        onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+                        readOnly={Boolean(editingCustomer)}
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      className="pk-input w-full"
+                      placeholder="e.g. rahul@example.com"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1">Age *</label>
+                    <div className="flex">
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        className="pk-input w-full !rounded-r-none"
+                        value={form.age}
+                        onChange={(e) => setForm({ ...form, age: e.target.value })}
+                        required
+                      />
+                      <span className="inline-flex items-center px-2.5 rounded-r-[9px] border border-l-0 border-[#cbd5e1] bg-[#f8fafc] text-xs text-[#64748b]">
+                        yrs
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1">Gender</label>
+                    <select
+                      className="pk-input w-full bg-white"
+                      value={form.gender}
+                      onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                    >
+                      <option>Male</option>
+                      <option>Female</option>
+                      <option>Other</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1">City</label>
+                    <input
+                      className="pk-input w-full"
+                      placeholder="e.g. Mumbai"
+                      value={form.city}
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1">Annual Income *</label>
+                    <div className="flex">
+                      <span className="inline-flex items-center px-2.5 rounded-l-[9px] border border-r-0 border-[#cbd5e1] bg-[#f8fafc] text-xs font-medium text-[#64748b]">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        className="pk-input w-full !rounded-l-none"
+                        value={form.income}
+                        onChange={(e) => setForm({ ...form, income: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="text-[11px] text-[#64748b] mt-1">
+                      ₹{Number(form.income || 0).toLocaleString("en-IN")} / year
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Full Name *</label>
-                  <input className="pk-input w-full" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+              {/* Section 2: Required Insurance Types */}
+              <div className="space-y-2.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#64748b]">
+                  2. Required Insurance Type(s) *
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Mobile Number *</label>
-                  <input className="pk-input w-full" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} required />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Email</label>
-                  <input type="email" className="pk-input w-full" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Age *</label>
-                  <input type="number" className="pk-input w-full" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} required />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Gender</label>
-                  <select className="pk-input w-full bg-white" value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
-                    <option>Male</option><option>Female</option><option>Other</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">City</label>
-                  <input className="pk-input w-full" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#1e293b] mb-1">Annual Income (₹) *</label>
-                  <input type="number" className="pk-input w-full" value={form.income} onChange={(e) => setForm({ ...form, income: e.target.value })} required />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {INSURANCE_OPTIONS.map((opt) => {
+                    const selected = form.types.includes(opt.key);
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => toggleType(opt.key)}
+                        className={`text-left rounded-[11px] border p-3 transition cursor-pointer flex items-start gap-2.5 ${
+                          selected
+                            ? "border-[#0f766e] bg-[#f0fdfa] ring-2 ring-[#0f766e]/15"
+                            : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => {}}
+                          className="mt-0.5 w-4 h-4 accent-[#0f766e] pointer-events-none"
+                        />
+                        <div>
+                          <div className="text-xs font-bold text-[#0f172a]">{opt.label}</div>
+                          <div className="text-[11px] text-[#64748b]">{opt.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">Required Insurance Type(s) *</label>
-                <div className="flex flex-wrap gap-4">
-                  {["Life", "Vehicle", "Health"].map((t) => (
-                    <label key={t} className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
-                      <input type="checkbox" checked={form.types.includes(t)} onChange={() => toggleType(t)} className="accent-[#0f766e]" />
-                      <span>{t}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
+              {/* Section 3: Conditional Insurance Details */}
               {form.types.includes("Vehicle") && (
-                <div className="border border-[#e2e8f0] rounded-[10px] p-3.5 space-y-3">
+                <div className="border border-[#e2e8f0] bg-[#f8fafc]/60 rounded-[11px] p-4 space-y-3">
                   <div className="text-xs font-bold text-[#0f766e]">Vehicle Insurance Details</div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-xs font-semibold mb-1">Vehicle Type</label>
-                      <select className="pk-input w-full bg-white" value={form.vehicleType} onChange={(e) => setForm({ ...form, vehicleType: e.target.value })}>
-                        <option>Private Car</option><option>Two-Wheeler</option><option>Commercial</option>
+                      <select
+                        className="pk-input w-full bg-white"
+                        value={form.vehicleType}
+                        onChange={(e) => setForm({ ...form, vehicleType: e.target.value })}
+                      >
+                        <option>Private Car</option>
+                        <option>Two-Wheeler</option>
+                        <option>Commercial</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold mb-1">Vehicle Reg. Number</label>
-                      <input className="pk-input w-full" placeholder="e.g. MH02AB1234" value={form.vehicleRegNo} onChange={(e) => setForm({ ...form, vehicleRegNo: e.target.value })} />
+                      <input
+                        className="pk-input w-full bg-white"
+                        placeholder="e.g. MH02AB1234"
+                        value={form.vehicleRegNo}
+                        onChange={(e) => setForm({ ...form, vehicleRegNo: e.target.value })}
+                      />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold mb-1">Vehicle Age (Years)</label>
-                      <input type="number" className="pk-input w-full" value={form.vehicleAge} onChange={(e) => setForm({ ...form, vehicleAge: e.target.value })} />
+                      <input
+                        type="number"
+                        min={0}
+                        className="pk-input w-full bg-white"
+                        value={form.vehicleAge}
+                        onChange={(e) => setForm({ ...form, vehicleAge: e.target.value })}
+                      />
                     </div>
                   </div>
                 </div>
               )}
 
               {form.types.includes("Health") && (
-                <div className="border border-[#e2e8f0] rounded-[10px] p-3.5 space-y-2">
+                <div className="border border-[#e2e8f0] bg-[#f8fafc]/60 rounded-[11px] p-4 space-y-2.5">
                   <div className="text-xs font-bold text-[#0f766e]">Health Insurance Details</div>
-                  <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-5">
                     <div className="w-40">
                       <label className="block text-xs font-semibold mb-1">Members to Cover</label>
-                      <input type="number" className="pk-input w-full" value={form.membersCount} onChange={(e) => setForm({ ...form, membersCount: e.target.value })} />
+                      <input
+                        type="number"
+                        min={1}
+                        className="pk-input w-full bg-white"
+                        value={form.membersCount}
+                        onChange={(e) => setForm({ ...form, membersCount: e.target.value })}
+                      />
                     </div>
                     <label className="inline-flex items-center gap-2 text-xs mt-4 cursor-pointer">
-                      <input type="checkbox" checked={form.hasPed} onChange={(e) => setForm({ ...form, hasPed: e.target.checked })} className="accent-[#0f766e]" />
+                      <input
+                        type="checkbox"
+                        checked={form.hasPed}
+                        onChange={(e) => setForm({ ...form, hasPed: e.target.checked })}
+                        className="accent-[#0f766e]"
+                      />
                       <span>Has Pre-Existing Disease (Diabetes, BP, Thyroid, etc.)</span>
                     </label>
                   </div>
@@ -417,15 +621,25 @@ export default function AgentCustomersPage() {
               )}
 
               {form.types.includes("Life") && (
-                <div className="border border-[#e2e8f0] rounded-[10px] p-3.5 space-y-2">
+                <div className="border border-[#e2e8f0] bg-[#f8fafc]/60 rounded-[11px] p-4 space-y-2.5">
                   <div className="text-xs font-bold text-[#0f766e]">Life Insurance Details</div>
-                  <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-5">
                     <div className="flex-1 min-w-[200px]">
                       <label className="block text-xs font-semibold mb-1">Occupation</label>
-                      <input className="pk-input w-full" placeholder="e.g. Salaried, Business, Pilot" value={form.occupation} onChange={(e) => setForm({ ...form, occupation: e.target.value })} />
+                      <input
+                        className="pk-input w-full bg-white"
+                        placeholder="e.g. Salaried, Business, Pilot"
+                        value={form.occupation}
+                        onChange={(e) => setForm({ ...form, occupation: e.target.value })}
+                      />
                     </div>
                     <label className="inline-flex items-center gap-2 text-xs mt-4 cursor-pointer">
-                      <input type="checkbox" checked={form.isSmoker} onChange={(e) => setForm({ ...form, isSmoker: e.target.checked })} className="accent-[#0f766e]" />
+                      <input
+                        type="checkbox"
+                        checked={form.isSmoker}
+                        onChange={(e) => setForm({ ...form, isSmoker: e.target.checked })}
+                        className="accent-[#0f766e]"
+                      />
                       <span>Smoker / Tobacco User</span>
                     </label>
                   </div>
@@ -434,7 +648,13 @@ export default function AgentCustomersPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#1e293b] mb-1">Notes</label>
-                <textarea rows={2} className="pk-input w-full" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+                <textarea
+                  rows={2}
+                  className="pk-input w-full"
+                  placeholder="Optional agent remarks or follow-up notes..."
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                />
               </div>
 
               {error && (
@@ -443,20 +663,20 @@ export default function AgentCustomersPage() {
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#f1f5f9]">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="pk-btn bg-[#64748b] hover:bg-[#475569] text-white px-4 py-2 text-xs cursor-pointer"
+                  className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#475569] px-4 py-2 text-xs cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer disabled:opacity-60"
+                  className="pk-btn pk-btn-primary px-5 py-2 text-xs cursor-pointer disabled:opacity-60"
                 >
-                  {saving ? "Saving..." : "Save Customer"}
+                  {saving ? "Saving..." : editingCustomer ? "Update Customer" : "Save Customer"}
                 </button>
               </div>
             </form>

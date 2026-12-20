@@ -51,6 +51,7 @@ export async function GET() {
     const commissions = commRes.rows;
     const regPayments = regFeeRes.rows;
 
+    const totalGrossCommission = commissions.reduce((s, r) => s + Number(r.gross_commission || 0), 0);
     const totalRegFees = regPayments.reduce((s, r) => s + Number(r.amount || 0), 0);
     const totalPlatformCharges = commissions.reduce((s, r) => s + Number(r.platform_charge || 0), 0);
     const totalGst = commissions.reduce((s, r) => s + Number(r.gst_amount || 0), 0);
@@ -60,6 +61,7 @@ export async function GET() {
 
     return NextResponse.json({
       summary: {
+        totalGrossCommission,
         totalRegFees,
         totalPlatformCharges,
         totalPlatformRevenue: totalRegFees + totalPlatformCharges,

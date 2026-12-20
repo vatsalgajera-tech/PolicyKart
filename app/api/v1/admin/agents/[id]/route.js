@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
+import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 
 export async function PATCH(req, context) {
@@ -25,6 +25,61 @@ export async function PATCH(req, context) {
           `UPDATE users
            SET agent_status = 'rejected',
                status_reason = 'KYC document rejected.',
+               updated_by = $1,
+               updated_at = NOW()
+           WHERE id = $2 AND role = 'agent'`,
+          [admin.id, id]
+        );
+      }
+    }
+
+    // 1.5. Registration fee payment verification / rejection
+    if (body.paymentStatus && ["success", "failed"].includes(body.paymentStatus)) {
+      const existingFee = await query(
+        `SELECT id FROM payments
+         WHERE payer_user_id = $1 AND payment_type = 'registration_fee'
+         ORDER BY id DESC LIMIT 1`,
+        [id]
+      );
+
+      if (existingFee.rows[0]) {
+        await query(
+          `UPDATE payments
+           SET status = $1,
+               gateway_txn_id = CASE
+                 WHEN $1 = 'success' AND gateway_txn_id IS NULL THEN $2
+                 ELSE gateway_txn_id
+               END,
+               updated_by = $3,
+               updated_at = NOW()
+           WHERE id = $4`,
+          [body.paymentStatus, `TXN_ADMIN_VERIFIED_${id}_${Date.now()}`, admin.id, existingFee.rows[0].id]
+        );
+      } else {
+        const settingRes = await query(
+          `SELECT registration_fee FROM settings ORDER BY id DESC LIMIT 1`
+        );
+        const regFee = Number(settingRes.rows[0]?.registration_fee ?? 1500);
+        await query(
+          `INSERT INTO payments
+             (payer_user_id, application_id, payment_type, amount, status, gateway_order_id, gateway_txn_id, created_by, updated_by)
+           VALUES ($1, NULL, 'registration_fee', $2, $3, $4, $5, $6, $6)`,
+          [
+            id,
+            regFee,
+            body.paymentStatus,
+            `ORD-REG-${id}-${Date.now()}`,
+            body.paymentStatus === "success" ? `TXN_ADMIN_VERIFIED_${id}_${Date.now()}` : null,
+            admin.id,
+          ]
+        );
+      }
+
+      if (body.paymentStatus === "failed") {
+        await query(
+          `UPDATE users
+           SET agent_status = 'rejected',
+               status_reason = 'Registration fee payment rejected / not received.',
                updated_by = $1,
                updated_at = NOW()
            WHERE id = $2 AND role = 'agent'`,
@@ -107,5 +162,53 @@ export async function PATCH(req, context) {
   } catch (err) {
     console.error("admin/agents/[id] PATCH error:", err);
     return NextResponse.json({ message: "Failed to update agent" }, { status: 500 });
+  }
+}
+
+export async function DELETE(_req, context) {
+  try {
+    const admin = await getApiUser(["admin"]);
+    if (!admin) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+    const { id } = await context.params;
+
+    await withTransaction(async (client) => {
+      const refRes = await client.query(
+        `SELECT (
+           EXISTS (SELECT 1 FROM applications WHERE agent_id = $1)
+           OR EXISTS (SELECT 1 FROM payments WHERE payer_user_id = $1)
+           OR EXISTS (SELECT 1 FROM shared_links WHERE agent_id = $1)
+           OR EXISTS (SELECT 1 FROM documents WHERE owner_user_id = $1)
+           OR EXISTS (SELECT 1 FROM queries WHERE sender_user_id = $1)
+           OR EXISTS (SELECT 1 FROM tracking_history WHERE user_id = $1)
+         ) AS has_refs`,
+        [id]
+      );
+
+      if (refRes.rows[0]?.has_refs) {
+        await client.query(
+          `UPDATE agent_companies SET deleted_at = NOW(), deleted_by = $1 WHERE agent_id = $2 AND deleted_at IS NULL`,
+          [admin.id, id]
+        );
+        await client.query(
+          `UPDATE customer_insure_require SET deleted_at = NOW(), deleted_by = $1 WHERE agent_user_id = $2 AND deleted_at IS NULL`,
+          [admin.id, id]
+        );
+        await client.query(
+          `UPDATE users SET deleted_at = NOW(), deleted_by = $1, updated_at = NOW() WHERE id = $2 AND role = 'agent'`,
+          [admin.id, id]
+        );
+      } else {
+        await client.query(`DELETE FROM agent_companies WHERE agent_id = $1`, [id]);
+        await client.query(`DELETE FROM customer_insure_require WHERE agent_user_id = $1`, [id]);
+        await client.query(`DELETE FROM users WHERE id = $1 AND role = 'agent'`, [id]);
+      }
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("admin/agents/[id] DELETE error:", err);
+    return NextResponse.json({ message: "Failed to delete agent" }, { status: 500 });
   }
 }

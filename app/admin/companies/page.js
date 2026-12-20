@@ -101,7 +101,20 @@ export default function AdminCompaniesPage() {
   }
 
   useEffect(() => {
-    loadCompanies();
+    let active = true;
+    fetch("/api/v1/admin/companies")
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active) return;
+        if (Array.isArray(data.companies)) setCompanies(data.companies);
+        if (Array.isArray(data.categories)) setDbCategories(data.categories);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -507,7 +520,7 @@ export default function AdminCompaniesPage() {
                           <button
                             type="button"
                             onClick={() => openEdit(c)}
-                            className="pk-btn pk-btn-sm border border-[#93c5fd] text-[#2563eb] hover:bg-[#eff6ff] cursor-pointer"
+                            className="pk-btn pk-btn-sm pk-btn-outline-primary cursor-pointer"
                           >
                             Edit
                           </button>
@@ -616,7 +629,7 @@ export default function AdminCompaniesPage() {
                 <h4 className="font-bold text-[#0f172a] mb-2">
                   Policies Underwritten ({viewData.policies.length})
                 </h4>
-                <div className="border border-[#e2e8f0] rounded-[10px] overflow-hidden">
+                <div className="border border-[#e2e8f0] rounded-[10px] overflow-x-auto">
                   <table className="w-full text-left border-collapse pk-table">
                     <thead>
                       <tr>
@@ -654,7 +667,7 @@ export default function AdminCompaniesPage() {
                 <h4 className="font-bold text-[#0f172a] mb-2">
                   Approved Agents ({viewData.agents.length})
                 </h4>
-                <div className="border border-[#e2e8f0] rounded-[10px] overflow-hidden">
+                <div className="border border-[#e2e8f0] rounded-[10px] overflow-x-auto">
                   <table className="w-full text-left border-collapse pk-table">
                     <thead>
                       <tr>
@@ -827,40 +840,42 @@ export default function AdminCompaniesPage() {
               )}
 
               {formTab === 4 && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Verification Status *</label>
-                    <select className="pk-input w-full bg-white" value={form.verification_status} onChange={(e) => setForm({ ...form, verification_status: e.target.value })}>
-                      <option value="verified">Verified</option>
-                      <option value="pending">Pending</option>
-                      <option value="rejected">Rejected</option>
-                    </select>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Verification Status *</label>
+                      <select className="pk-input w-full bg-white" value={form.verification_status} onChange={(e) => setForm({ ...form, verification_status: e.target.value })}>
+                        <option value="verified">Verified</option>
+                        <option value="pending">Pending</option>
+                        <option value="rejected">Rejected</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Risk Flag</label>
+                      <select className="pk-input w-full bg-white" value={form.riskFlag} onChange={(e) => setForm({ ...form, riskFlag: e.target.value })}>
+                        <option>Low</option><option>Medium</option><option>High</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-semibold mb-1">Internal Remarks</label>
+                      <input className="pk-input w-full" value={form.adminRemarks} onChange={(e) => setForm({ ...form, adminRemarks: e.target.value })} />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Risk Flag</label>
-                    <select className="pk-input w-full bg-white" value={form.riskFlag} onChange={(e) => setForm({ ...form, riskFlag: e.target.value })}>
-                      <option>Low</option><option>Medium</option><option>High</option>
-                    </select>
-                  </div>
-                  <div className="sm:col-span-3">
-                    <label className="block text-xs font-semibold mb-1">Internal Remarks</label>
-                    <input className="pk-input w-full" value={form.adminRemarks} onChange={(e) => setForm({ ...form, adminRemarks: e.target.value })} />
-                  </div>
+
+                  <label className="flex items-start gap-2.5 text-xs text-[#334155] cursor-pointer select-none bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-3">
+                    <input
+                      type="checkbox"
+                      checked={declAccepted}
+                      onChange={(e) => setDeclAccepted(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded border-[#cbd5e1] accent-[#0f766e]"
+                      required
+                    />
+                    <span>
+                      I hereby declare that all statutory, IRDAI registration, financial, and compliance details provided are true and accurate.
+                    </span>
+                  </label>
                 </div>
               )}
-
-              <label className="flex items-start gap-2.5 text-xs text-[#334155] cursor-pointer select-none bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-3">
-                <input
-                  type="checkbox"
-                  checked={declAccepted}
-                  onChange={(e) => setDeclAccepted(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-[#cbd5e1] accent-[#0f766e]"
-                  required
-                />
-                <span>
-                  I hereby declare that all statutory, IRDAI registration, financial, and compliance details provided are true and accurate.
-                </span>
-              </label>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#e2e8f0]">
                 <button

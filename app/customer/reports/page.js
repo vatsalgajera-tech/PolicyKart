@@ -1,10 +1,10 @@
-export default function Page() {
+import ReportsCenter from "@/components/reports/ReportsCenter";
+
+export default function CustomerReportsPage() {
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-[#0f172a]">My Documents</h1>
-        <p className="text-xs text-[#64748b] mt-1">Access and download your policy bonds, KYC files, and receipts.</p>
-      </div>
-    </div>
+    <ReportsCenter
+      title="My Documents & Reports"
+      subtitle="Access and download your policy applications, uploaded KYC documents, and printable payment receipts."
+    />
   );
 }

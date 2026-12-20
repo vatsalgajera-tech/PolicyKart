@@ -8,6 +8,12 @@ export async function GET() {
     if (!agent) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
+    if (agent.agent_status !== "approved") {
+      return NextResponse.json(
+        { message: "Only approved agents can apply for new company partnerships." },
+        { status: 403 }
+      );
+    }
 
     const [myRes, availRes] = await Promise.all([
       query(
@@ -68,6 +74,12 @@ export async function POST(req) {
     const agent = await getApiUser(["agent"]);
     if (!agent) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+    if (agent.agent_status !== "approved") {
+      return NextResponse.json(
+        { message: "Only approved agents can apply for new company partnerships." },
+        { status: 403 }
+      );
     }
     const { company_id, agent_code } = await req.json();
 

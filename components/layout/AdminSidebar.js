@@ -9,6 +9,7 @@ import SidebarIcon from "@/components/layout/SidebarIcon";
 const navItems = [
   { label: "Dashboard", href: "/admin/dashboard", icon: "dashboard" },
   { label: "Agents", href: "/admin/agents", icon: "agents" },
+  { label: "Company Requests", href: "/admin/company-requests", icon: "companies" },
   { label: "Companies", href: "/admin/companies", icon: "companies" },
   { label: "Policies", href: "/admin/policies", icon: "policies" },
   { label: "Categories", href: "/admin/categories", icon: "categories" },

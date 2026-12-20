@@ -7,9 +7,6 @@ export default function AgentPoliciesPage() {
   const [loading, setLoading] = useState(true);
   const [companyFilter, setCompanyFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [commissionFilter, setCommissionFilter] = useState("all");
-  const [premiumFilter, setPremiumFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("newest");
   const [viewPolicy, setViewPolicy] = useState(null);
 
   useEffect(() => {
@@ -34,24 +31,12 @@ export default function AgentPoliciesPage() {
   }, [policies]);
 
   const filtered = useMemo(() => {
-    const list = policies.filter((p) => {
+    return policies.filter((p) => {
       if (companyFilter !== "all" && String(p.company_id) !== companyFilter) return false;
       if (categoryFilter !== "all" && String(p.category_id) !== categoryFilter) return false;
-      const comm = Number(p.commission_rate || 0);
-      if (commissionFilter === "10+" && comm < 10) return false;
-      if (commissionFilter === "15+" && comm < 15) return false;
-      if (commissionFilter === "18+" && comm < 18) return false;
-      const prem = Number(p.premium || 0);
-      if (premiumFilter === "under10k" && prem >= 10000) return false;
-      if (premiumFilter === "10k-25k" && (prem < 10000 || prem > 25000)) return false;
-      if (premiumFilter === "above25k" && prem <= 25000) return false;
       return true;
     });
-    if (sortBy === "prem-asc") return [...list].sort((a, b) => Number(a.premium) - Number(b.premium));
-    if (sortBy === "prem-desc") return [...list].sort((a, b) => Number(b.premium) - Number(a.premium));
-    if (sortBy === "comm-desc") return [...list].sort((a, b) => Number(b.commission_rate) - Number(a.commission_rate));
-    return list;
-  }, [policies, companyFilter, categoryFilter, commissionFilter, premiumFilter, sortBy]);
+  }, [policies, companyFilter, categoryFilter]);
 
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
@@ -84,44 +69,11 @@ export default function AgentPoliciesPage() {
               <option key={id} value={id}>{name}</option>
             ))}
           </select>
-          <select
-            className="pk-input bg-white text-xs"
-            value={commissionFilter}
-            onChange={(e) => setCommissionFilter(e.target.value)}
-          >
-            <option value="all">All Commissions</option>
-            <option value="10+">10%+ Commission</option>
-            <option value="15+">15%+ Commission</option>
-            <option value="18+">18%+ Commission</option>
-          </select>
-          <select
-            className="pk-input bg-white text-xs"
-            value={premiumFilter}
-            onChange={(e) => setPremiumFilter(e.target.value)}
-          >
-            <option value="all">All Premiums</option>
-            <option value="under10k">Under ₹10,000</option>
-            <option value="10k-25k">₹10,000 – ₹25,000</option>
-            <option value="above25k">Above ₹25,000</option>
-          </select>
-          <select
-            className="pk-input bg-white text-xs"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-          >
-            <option value="newest">Sort: Newest</option>
-            <option value="prem-asc">Premium: Low to High</option>
-            <option value="prem-desc">Premium: High to Low</option>
-            <option value="comm-desc">Commission: High to Low</option>
-          </select>
           <button
             type="button"
             onClick={() => {
               setCompanyFilter("all");
               setCategoryFilter("all");
-              setCommissionFilter("all");
-              setPremiumFilter("all");
-              setSortBy("newest");
             }}
             className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#475569] px-3 py-2 text-xs cursor-pointer"
           >

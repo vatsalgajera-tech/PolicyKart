@@ -29,10 +29,26 @@ export async function GET() {
          FROM payments p
          WHERE p.payer_user_id = u.id AND p.payment_type = 'registration_fee'
          ORDER BY p.id DESC LIMIT 1) AS reg_fee_amount,
+        (SELECT d.id
+         FROM documents d
+         WHERE d.owner_user_id = u.id AND d.document_type = 'kyc_license'
+         ORDER BY d.id DESC LIMIT 1) AS kyc_doc_id,
         (SELECT d.file_path
          FROM documents d
          WHERE d.owner_user_id = u.id AND d.document_type = 'kyc_license'
          ORDER BY d.id DESC LIMIT 1) AS kyc_file,
+        (SELECT d.file_name
+         FROM documents d
+         WHERE d.owner_user_id = u.id AND d.document_type = 'kyc_license'
+         ORDER BY d.id DESC LIMIT 1) AS kyc_file_name,
+        (SELECT d.mime_type
+         FROM documents d
+         WHERE d.owner_user_id = u.id AND d.document_type = 'kyc_license'
+         ORDER BY d.id DESC LIMIT 1) AS kyc_mime_type,
+        (SELECT (d.file_data IS NOT NULL)
+         FROM documents d
+         WHERE d.owner_user_id = u.id AND d.document_type = 'kyc_license'
+         ORDER BY d.id DESC LIMIT 1) AS kyc_has_binary,
         (SELECT d.status
          FROM documents d
          WHERE d.owner_user_id = u.id AND d.document_type = 'kyc_license'

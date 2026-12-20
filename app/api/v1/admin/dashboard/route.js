@@ -60,7 +60,7 @@ export async function GET(req) {
            COALESCE(SUM(net_commission), 0)::numeric AS agent_commissions
          FROM v_application_commissions`
       ),
-      query(`SELECT status, COUNT(*)::int AS cnt FROM applications GROUP BY status`),
+      query(`SELECT status, COUNT(*)::int AS cnt FROM applications WHERE deleted_at IS NULL GROUP BY status`),
       query(
         `SELECT u.id, u.name, u.email,
                 (SELECT COUNT(*)::int FROM agent_companies ac WHERE ac.agent_id = u.id AND ac.deleted_at IS NULL) AS companies_count,

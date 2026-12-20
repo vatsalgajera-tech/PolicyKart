@@ -27,9 +27,10 @@ export async function POST(req) {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const kycFileName = kycFile && typeof kycFile === "object" && kycFile.name
-      ? kycFile.name
-      : "KYC_Document.pdf";
+    const hasFileObj = kycFile && typeof kycFile === "object" && typeof kycFile.arrayBuffer === "function";
+    const kycFileName = hasFileObj && kycFile.name ? kycFile.name : "KYC_Document.pdf";
+    const kycMimeType = hasFileObj && kycFile.type ? kycFile.type : "application/pdf";
+    const kycBuffer = hasFileObj ? Buffer.from(await kycFile.arrayBuffer()) : null;
 
     const result = await withTransaction(async (client) => {
       const existing = await client.query(
@@ -71,11 +72,27 @@ export async function POST(req) {
         );
       }
 
-      await client.query(
-        `INSERT INTO documents (owner_user_id, document_type, file_path, status, created_by, updated_by)
-         VALUES ($1, 'kyc_license', $2, 'pending', $1, $1)`,
-        [agent.id, kycFileName]
+      const docIns = await client.query(
+        `INSERT INTO documents (
+           owner_user_id, document_type, file_path, file_name, mime_type, file_size, file_data,
+           status, created_by, updated_by
+         ) VALUES ($1, 'kyc_license', $2, $3, $4, $5, $6, 'pending', $1, $1)
+         RETURNING id`,
+        [
+          agent.id,
+          kycFileName,
+          kycFileName,
+          kycMimeType,
+          kycBuffer ? kycBuffer.length : null,
+          kycBuffer,
+        ]
       );
+      if (kycBuffer && docIns.rows[0]?.id) {
+        await client.query(`UPDATE documents SET file_path = $1 WHERE id = $2`, [
+          `/api/v1/documents/${docIns.rows[0].id}`,
+          docIns.rows[0].id,
+        ]);
+      }
 
       await client.query(
         `INSERT INTO payments (

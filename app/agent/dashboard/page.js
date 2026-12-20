@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import StatusPieChart from "@/components/charts/StatusPieChart";
 
 export default function AgentDashboardPage() {
   const [range, setRange] = useState("all");
@@ -9,11 +10,18 @@ export default function AgentDashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
+    let active = true;
     fetch(`/api/v1/agent/dashboard?range=${range}`)
       .then((r) => r.json())
-      .then((d) => setData(d))
-      .finally(() => setLoading(false));
+      .then((d) => {
+        if (active) setData(d);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [range]);
 
   const s = data?.stats || {};
@@ -24,9 +32,6 @@ export default function AgentDashboardPage() {
     { label: "Claims", value: s.claims || 0, color: "#ef4444" },
   ];
   const maxBar = Math.max(1, ...barItems.map((b) => b.value));
-
-  const catList = data?.appsByCategory || [];
-  const totalCat = catList.reduce((acc, c) => acc + c.cnt, 0);
 
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
@@ -43,7 +48,10 @@ export default function AgentDashboardPage() {
           <select
             className="pk-input bg-white text-xs"
             value={range}
-            onChange={(e) => setRange(e.target.value)}
+            onChange={(e) => {
+              setLoading(true);
+              setRange(e.target.value);
+            }}
           >
             <option value="all">Date Range: All Time</option>
             <option value="7d">Last 7 Days</option>
@@ -61,38 +69,38 @@ export default function AgentDashboardPage() {
 
       {/* 7 Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="pk-card pk-stat-card p-4">
+        <Link href="/agent/customers" className="pk-card pk-stat-card p-4 block">
           <div className="text-xs text-[#64748b]">Customers</div>
           <div className="text-2xl font-bold text-[#0f172a] mt-1">{loading ? "—" : s.customers}</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link href="/agent/applications" className="pk-card pk-stat-card p-4 block">
           <div className="text-xs text-[#64748b]">Pending Review</div>
           <div className="text-2xl font-bold text-[#991b1b] mt-1">{loading ? "—" : s.pendingReview}</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link href="/agent/applications" className="pk-card pk-stat-card p-4 block">
           <div className="text-xs text-[#64748b]">Approved Policies</div>
           <div className="text-2xl font-bold text-[#0f766e] mt-1">{loading ? "—" : s.approvedPolicies}</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link href="/agent/payments" className="pk-card pk-stat-card p-4 block">
           <div className="text-xs text-[#64748b]">Payments Received</div>
           <div className="text-2xl font-bold text-[#0f172a] mt-1">
             ₹{Number(s.paymentsReceived || 0).toLocaleString("en-IN")}
           </div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link href="/agent/claims" className="pk-card pk-stat-card p-4 block">
           <div className="text-xs text-[#64748b]">Claims</div>
           <div className="text-2xl font-bold text-[#0f172a] mt-1">{loading ? "—" : s.claims}</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link href="/agent/link-history" className="pk-card pk-stat-card p-4 block">
           <div className="text-xs text-[#64748b]">Links Sent</div>
           <div className="text-2xl font-bold text-[#0f172a] mt-1">{loading ? "—" : s.linksSent}</div>
-        </div>
-        <div className="pk-card pk-stat-card p-4">
+        </Link>
+        <Link href="/agent/earnings" className="pk-card pk-stat-card p-4 block">
           <div className="text-xs text-[#64748b]">Net Earnings</div>
           <div className="text-2xl font-bold text-[#0f766e] mt-1">
             ₹{Number(s.netEarnings || 0).toLocaleString("en-IN")}
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Charts Row */}
@@ -116,24 +124,8 @@ export default function AgentDashboardPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-4 pk-card p-5 flex flex-col justify-between">
-          <h2 className="text-sm font-bold text-[#0f172a] mb-4">Applications by Category</h2>
-          {totalCat === 0 ? (
-            <div className="flex-1 flex items-center justify-center text-xs text-[#64748b]">
-              No applications yet.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {catList.map((c) => (
-                <div key={c.category_name} className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#334155]">{c.category_name}</span>
-                  <span className="font-bold text-[#0f766e]">
-                    {c.cnt} ({Math.round((c.cnt / totalCat) * 100)}%)
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="lg:col-span-4">
+          <StatusPieChart items={data?.appsByStatus || []} title="Applications by Status" />
         </div>
       </div>
 
