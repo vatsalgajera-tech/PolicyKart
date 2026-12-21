@@ -38,7 +38,7 @@ export async function GET() {
 
     const [docsRes, queriesRes, trackRes] = await Promise.all([
       query(
-        `SELECT id, application_id, document_type, file_path, status, created_at
+        `SELECT id, application_id, document_type, file_path, file_name, mime_type, file_size, status, remarks, created_at
          FROM documents
          WHERE application_id = ANY($1::bigint[]) AND deleted_at IS NULL
          ORDER BY id ASC`,
@@ -193,16 +193,39 @@ export async function POST(req) {
     }
 
     if (action === "reply_query") {
-      const msg = String(body.message || "").trim();
-      if (!msg) {
-        return NextResponse.json({ message: "Reply message is required." }, { status: 400 });
+      if (app.status !== "query") {
+        return NextResponse.json(
+          { message: "This application is not currently awaiting a query reply." },
+          { status: 400 }
+        );
       }
+      const msg = String(body.message || "").trim();
+      const documentIds = Array.isArray(body.documentIds)
+        ? body.documentIds.map(Number).filter(Boolean)
+        : [];
+      if (!msg && documentIds.length === 0) {
+        return NextResponse.json(
+          { message: "Please enter a reply message or attach at least one document." },
+          { status: 400 }
+        );
+      }
+      const queryMessage =
+        msg || `Uploaded ${documentIds.length} supporting document(s) in response to advisor query.`;
+
       await withTransaction(async (client) => {
         await client.query(
           `INSERT INTO queries (application_id, sender_user_id, message, created_by)
            VALUES ($1, $2, $3, $2)`,
-          [app.id, customer.id, msg]
+          [app.id, customer.id, queryMessage]
         );
+        if (documentIds.length > 0) {
+          await client.query(
+            `UPDATE documents
+             SET application_id = $1, status = 'pending', updated_at = NOW(), updated_by = $2
+             WHERE id = ANY($3::bigint[]) AND owner_user_id = $2 AND deleted_at IS NULL`,
+            [app.id, customer.id, documentIds]
+          );
+        }
         await client.query(
           `UPDATE applications SET status = 'pending', updated_by = $1, updated_at = NOW() WHERE id = $2`,
           [customer.id, app.id]
@@ -218,7 +241,10 @@ export async function POST(req) {
         applicationId: app.id,
         fromStatus: "query",
         toStatus: "pending",
-        remarks: `Customer replied: ${msg}`,
+        remarks:
+          documentIds.length > 0
+            ? `Customer replied (${documentIds.length} document(s) attached): ${queryMessage}`
+            : `Customer replied: ${queryMessage}`,
       });
       return NextResponse.json({ ok: true });
     }

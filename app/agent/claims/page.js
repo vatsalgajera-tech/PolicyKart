@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { normalizeCategoryType } from "@/lib/eligibility";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 function formatDateOnly(val) {
   if (!val) return "—";
@@ -30,6 +31,7 @@ export default function AgentClaimsPage() {
 
   const [selected, setSelected] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [docBusyId, setDocBusyId] = useState(null);
 
   const [assessed, setAssessed] = useState("");
   const [depreciation, setDepreciation] = useState("0");
@@ -39,6 +41,7 @@ export default function AgentClaimsPage() {
   const [actionMode, setActionMode] = useState("");
   const [noteText, setNoteText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
 
@@ -110,6 +113,71 @@ export default function AgentClaimsPage() {
     const ded = Number(deductible || 0);
     return Math.max(0, a - dep - ded);
   }, [assessed, depreciation, deductible]);
+
+  async function handleDocVerify(docId, status) {
+    setDocBusyId(docId);
+    setError("");
+    try {
+      const res = await fetch("/api/v1/agent/documents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ documentId: docId, status }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "Failed to update document.");
+        return;
+      }
+      setSelected((prev) =>
+        prev
+          ? {
+              ...prev,
+              documents: prev.documents.map((d) => (d.id === docId ? { ...d, status } : d)),
+            }
+          : null
+      );
+      await loadClaims();
+    } finally {
+      setDocBusyId(null);
+    }
+  }
+
+  function confirmDecision(action) {
+    if (!selected) return;
+    setError("");
+    if (action === "query" && !noteText.trim()) {
+      setError("Please enter a query message.");
+      return;
+    }
+    if (action === "reject" && !noteText.trim()) {
+      setError("Please enter a rejection reason.");
+      return;
+    }
+    const config = {
+      approve: {
+        title: "Record Claim Approval",
+        message: `Approve claim CLM-${selected.id} for "${selected.customer_name}" with net payout ₹${Number(netApproved || 0).toLocaleString("en-IN")}?`,
+        confirmText: "Approve Claim",
+        variant: "primary",
+      },
+      reject: {
+        title: "Record Claim Rejection",
+        message: `Are you sure you want to reject claim CLM-${selected.id} for "${selected.customer_name}"?`,
+        confirmText: "Reject Claim",
+        variant: "danger",
+      },
+      query: {
+        title: "Send Claim Query",
+        message: `Move CLM-${selected.id} to Query Raised and request details from "${selected.customer_name}"?`,
+        confirmText: "Send Query",
+        variant: "warning",
+      },
+    }[action];
+    setConfirmState({
+      ...config,
+      onConfirm: () => handleDecision(action),
+    });
+  }
 
   async function handleDecision(action) {
     if (!selected) return;
@@ -409,21 +477,79 @@ export default function AgentClaimsPage() {
 
               {/* Uploaded Documents */}
               <div className="border border-[#e2e8f0] rounded-[11px] p-4 space-y-2">
-                <div className="font-bold text-[#0f172a]">📎 Uploaded Documents</div>
+                <div className="font-bold text-[#0f172a]">📎 Uploaded Documents &amp; Verification</div>
                 {selected.documents?.length === 0 ? (
                   <p className="text-[#64748b]">No documents uploaded.</p>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {selected.documents.map((d) => (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => setPreviewDoc(d)}
-                        className="px-3 py-1.5 rounded-[8px] border border-[#cbd5e1] bg-white hover:bg-[#f0fdfa] text-[#0f172a] font-medium cursor-pointer"
-                      >
-                        📄 {d.file_name || "Document"}
-                      </button>
-                    ))}
+                  <div className="space-y-2">
+                    {selected.documents.map((d) => {
+                      const docStatusCls =
+                        d.status === "approved"
+                          ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
+                          : d.status === "rejected"
+                            ? "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]"
+                            : "bg-[#fef3c7] text-[#92400e] border border-[#fde68a]";
+                      const isLocked = ["approved", "rejected", "settled"].includes(selected.status);
+                      return (
+                        <div
+                          key={d.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-[#0f172a]">{d.document_type}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${docStatusCls}`}>
+                                {d.status === "approved" ? "Verified" : d.status}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[#64748b] truncate mt-0.5">
+                              {d.file_name || "Document"}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc(d)}
+                              className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] cursor-pointer"
+                            >
+                              View PDF / File
+                            </button>
+                            <button
+                              type="button"
+                              disabled={docBusyId === d.id || d.status === "approved" || isLocked}
+                              onClick={() =>
+                                setConfirmState({
+                                  title: "Verify Claim Document",
+                                  message: `Verify "${d.document_type}" (${d.file_name || "Document"})?`,
+                                  confirmText: "Verify",
+                                  variant: "primary",
+                                  onConfirm: () => handleDocVerify(d.id, "approved"),
+                                })
+                              }
+                              className="pk-btn pk-btn-sm bg-[#0f766e] hover:bg-[#115e59] text-white cursor-pointer disabled:opacity-45"
+                            >
+                              Verify
+                            </button>
+                            <button
+                              type="button"
+                              disabled={docBusyId === d.id || d.status === "rejected" || isLocked}
+                              onClick={() =>
+                                setConfirmState({
+                                  title: "Reject Claim Document",
+                                  message: `Reject "${d.document_type}" (${d.file_name || "Document"})?`,
+                                  confirmText: "Reject",
+                                  variant: "danger",
+                                  onConfirm: () => handleDocVerify(d.id, "rejected"),
+                                })
+                              }
+                              className="pk-btn pk-btn-sm border border-[#fecaca] bg-white hover:bg-[#fef2f2] text-[#dc2626] cursor-pointer disabled:opacity-45"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -508,6 +634,14 @@ export default function AgentClaimsPage() {
                 </div>
               )}
 
+              {!["approved", "rejected", "settled"].includes(selected.status) &&
+                (!selected.documents?.length ||
+                  selected.documents.some((d) => d.status !== "approved")) && (
+                  <div className="bg-[#fffbeb] border border-[#fde68a] text-[#92400e] rounded-[9px] px-3 py-2 font-medium">
+                    Verify all uploaded claim documents before recording insurer approval.
+                  </div>
+                )}
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {["approved", "rejected", "settled"].includes(selected.status) ? (
                   <div className="text-xs font-semibold text-[#475569]">
@@ -519,9 +653,14 @@ export default function AgentClaimsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={busy}
-                      onClick={() => handleDecision("approve")}
-                      className="pk-btn bg-[#15803d] hover:bg-[#166534] text-white px-4 py-2 text-xs cursor-pointer disabled:opacity-50"
+                      disabled={
+                        busy ||
+                        !selected.documents?.length ||
+                        selected.documents.some((d) => d.status !== "approved")
+                      }
+                      title="All claim documents must be verified before approving"
+                      onClick={() => confirmDecision("approve")}
+                      className="pk-btn bg-[#15803d] hover:bg-[#166534] text-white px-4 py-2 text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {busy && actionMode === "" ? "Saving..." : "Record Insurer Approval"}
                     </button>
@@ -529,7 +668,7 @@ export default function AgentClaimsPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => handleDecision("query")}
+                        onClick={() => confirmDecision("query")}
                         className="pk-btn bg-[#d97706] hover:bg-[#b45309] text-white px-4 py-2 text-xs cursor-pointer disabled:opacity-50"
                       >
                         {busy ? "Sending..." : "Send Query"}
@@ -552,7 +691,7 @@ export default function AgentClaimsPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => handleDecision("reject")}
+                        onClick={() => confirmDecision("reject")}
                         className="pk-btn bg-[#dc2626] hover:bg-[#b91c1c] text-white px-4 py-2 text-xs cursor-pointer disabled:opacity-50"
                       >
                         {busy ? "Rejecting..." : "Confirm Rejection"}
@@ -638,6 +777,20 @@ export default function AgentClaimsPage() {
           {toast}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmText={confirmState?.confirmText}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }

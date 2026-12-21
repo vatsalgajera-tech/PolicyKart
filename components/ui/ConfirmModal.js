@@ -28,7 +28,7 @@ export default function ConfirmModal({
     : "pk-btn-primary";
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pk-modal-backdrop">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 pk-modal-backdrop">
       <div className="bg-white w-full max-w-md pk-modal overflow-hidden p-6 text-center space-y-4">
         <div className={`w-[52px] h-[52px] mx-auto rounded-full flex items-center justify-center ${iconBg}`}>
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

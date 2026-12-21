@@ -64,11 +64,16 @@ export async function POST(req) {
     const b = await req.json();
 
     const name = String(b.name || "").trim();
-    const mobile = String(b.mobile || "").trim();
+    const rawMobile = String(b.mobile || "").trim().replace(/\s+/g, "");
+    const mobile = rawMobile.replace(/^\+91/, "");
     const email = String(b.email || "").trim().toLowerCase() || `${mobile}@customer.policykart.com`;
+    const editCustomerId = b.customerId ? Number(b.customerId) : null;
 
     if (!name || !mobile) {
       return NextResponse.json({ message: "Full Name and Mobile Number are required." }, { status: 400 });
+    }
+    if (!/^\d{10}$/.test(mobile)) {
+      return NextResponse.json({ message: "Please enter a valid 10-digit mobile number." }, { status: 400 });
     }
 
     const requirements = {
@@ -84,29 +89,54 @@ export async function POST(req) {
     };
 
     const result = await withTransaction(async (client) => {
-      // Duplicate Guard (CUS-4): check existing customer by mobile
-      const existing = await client.query(
-        `SELECT id FROM users WHERE mobile = $1 AND role = 'customer' AND deleted_at IS NULL LIMIT 1`,
+      // Check existing user by mobile across all roles/states
+      const existingByMobile = await client.query(
+        `SELECT id, role, deleted_at FROM users WHERE mobile = $1 LIMIT 1`,
         [mobile]
       );
+      const mobileMatch = existingByMobile.rows[0];
 
-      let customerId = existing.rows[0]?.id;
-      let linkedExisting = Boolean(customerId);
+      if (mobileMatch && mobileMatch.role !== "customer") {
+        const err = new Error("This mobile number is already registered to an agent or admin account.");
+        err.status = 409;
+        throw err;
+      }
+
+      let customerId = mobileMatch?.id || editCustomerId || null;
+      const linkedExisting = Boolean(mobileMatch && !editCustomerId);
+
+      // Check email conflict against any other user
+      const emailConflict = await client.query(
+        `SELECT id FROM users WHERE lower(email) = lower($1) AND ($2::bigint IS NULL OR id <> $2) LIMIT 1`,
+        [email, customerId]
+      );
+      if (emailConflict.rows.length > 0) {
+        const err = new Error("This email address is already registered to another user. Please use a different email.");
+        err.status = 409;
+        throw err;
+      }
+
+      const basicDetails = JSON.stringify({
+        city: b.city || "",
+        gender: b.gender || "Male",
+        age: Number(b.age || 30),
+      });
 
       if (!customerId) {
         const ins = await client.query(
           `INSERT INTO users (role, name, email, mobile, password_hash, basic_details, created_by, updated_by)
            VALUES ('customer', $1, $2, $3, NULL, $4, $5, $5)
            RETURNING id`,
-          [
-            name,
-            email,
-            mobile,
-            JSON.stringify({ city: b.city || "", gender: b.gender || "Male", age: Number(b.age || 30) }),
-            agent.id,
-          ]
+          [name, email, mobile, basicDetails, agent.id]
         );
         customerId = ins.rows[0].id;
+      } else if (editCustomerId || mobileMatch?.deleted_at) {
+        await client.query(
+          `UPDATE users
+           SET name = $1, email = $2, basic_details = $3, deleted_at = NULL, deleted_by = NULL, updated_by = $4, updated_at = NOW()
+           WHERE id = $5 AND role = 'customer'`,
+          [name, email, basicDetails, agent.id, customerId]
+        );
       }
 
       await client.query(
@@ -115,6 +145,7 @@ export async function POST(req) {
          ON CONFLICT (agent_user_id, customer_user_id) DO UPDATE SET
            requirements = EXCLUDED.requirements,
            deleted_at = NULL,
+           deleted_by = NULL,
            updated_by = $1,
            updated_at = NOW()`,
         [agent.id, customerId, JSON.stringify(requirements)]
@@ -125,6 +156,15 @@ export async function POST(req) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
+    if (err?.status) {
+      return NextResponse.json({ message: err.message }, { status: err.status });
+    }
+    if (err?.code === "23505") {
+      return NextResponse.json(
+        { message: "A customer with this mobile number or email already exists." },
+        { status: 409 }
+      );
+    }
     console.error("agent/customers POST error:", err);
     return NextResponse.json({ message: "Failed to save customer" }, { status: 500 });
   }

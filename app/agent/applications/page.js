@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getApplicationStatusMeta } from "@/lib/statuses";
+import ApplicationPdfModal from "@/components/documents/ApplicationPdfModal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 function formatDateTime(val) {
   if (!val) return "—";
@@ -29,6 +31,7 @@ export default function AgentApplicationsPage() {
   const [actionMode, setActionMode] = useState("");
   const [noteText, setNoteText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
 
@@ -96,6 +99,43 @@ export default function AgentApplicationsPage() {
     } finally {
       setDocBusyId(null);
     }
+  }
+
+  function confirmReviewAction(action) {
+    if (!selected) return;
+    setError("");
+    if (action === "query" && !noteText.trim()) {
+      setError("Please enter a query message for the customer.");
+      return;
+    }
+    if (action === "reject" && !noteText.trim()) {
+      setError("Please enter a rejection reason.");
+      return;
+    }
+    const config = {
+      approve: {
+        title: "Approve & Issue Policy",
+        message: `Approve APP-${selected.id} for "${selected.customer_name}" and issue policy "${selected.policy_name}"?`,
+        confirmText: "Approve & Issue",
+        variant: "primary",
+      },
+      reject: {
+        title: "Reject Application",
+        message: `Are you sure you want to reject application APP-${selected.id} for "${selected.customer_name}"?`,
+        confirmText: "Reject Application",
+        variant: "danger",
+      },
+      query: {
+        title: "Send Query to Customer",
+        message: `Move APP-${selected.id} to Query Raised and request clarification from "${selected.customer_name}"?`,
+        confirmText: "Send Query",
+        variant: "warning",
+      },
+    }[action];
+    setConfirmState({
+      ...config,
+      onConfirm: () => handleReviewAction(action),
+    });
   }
 
   async function handleReviewAction(action) {
@@ -242,6 +282,12 @@ export default function AgentApplicationsPage() {
                       </td>
                       <td>
                         <span className={`pk-badge ${st.cls}`}>{st.label}</span>
+                        {(a.documents?.length > 0 || a.queries?.length > 0) && (
+                          <div className="text-[11px] text-[#64748b] mt-0.5">
+                            {a.documents?.length || 0} docs
+                            {a.queries?.length > 0 ? ` • ${a.queries.length} query msg` : ""}
+                          </div>
+                        )}
                       </td>
                       <td className="text-xs text-[#64748b]">{formatDateTime(a.updated_at)}</td>
                       <td className="text-right">
@@ -370,6 +416,7 @@ export default function AgentApplicationsPage() {
                             </div>
                             <div className="text-[11px] text-[#64748b] truncate mt-0.5">
                               {d.file_name || getFileName(d.file_path)}
+                              {d.created_at ? ` • Uploaded ${formatDateTime(d.created_at)}` : ""}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -380,18 +427,48 @@ export default function AgentApplicationsPage() {
                             >
                               View PDF / File
                             </button>
+                            <a
+                              href={`${docUrl}?download=1`}
+                              className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#334155]"
+                            >
+                              ↓
+                            </a>
                             <button
                               type="button"
-                              disabled={docBusyId === d.id || d.status === "approved"}
-                              onClick={() => handleDocVerify(d.id, "approved")}
+                              disabled={
+                                docBusyId === d.id ||
+                                d.status === "approved" ||
+                                ["approved", "rejected"].includes(selected.status)
+                              }
+                              onClick={() =>
+                                setConfirmState({
+                                  title: "Verify Document",
+                                  message: `Verify "${d.document_type}" (${d.file_name || getFileName(d.file_path)})?`,
+                                  confirmText: "Verify",
+                                  variant: "primary",
+                                  onConfirm: () => handleDocVerify(d.id, "approved"),
+                                })
+                              }
                               className="pk-btn pk-btn-sm bg-[#0f766e] hover:bg-[#115e59] text-white cursor-pointer disabled:opacity-45"
                             >
                               Verify
                             </button>
                             <button
                               type="button"
-                              disabled={docBusyId === d.id || d.status === "rejected"}
-                              onClick={() => handleDocVerify(d.id, "rejected")}
+                              disabled={
+                                docBusyId === d.id ||
+                                d.status === "rejected" ||
+                                ["approved", "rejected"].includes(selected.status)
+                              }
+                              onClick={() =>
+                                setConfirmState({
+                                  title: "Reject Document",
+                                  message: `Reject "${d.document_type}" (${d.file_name || getFileName(d.file_path)})?`,
+                                  confirmText: "Reject",
+                                  variant: "danger",
+                                  onConfirm: () => handleDocVerify(d.id, "rejected"),
+                                })
+                              }
                               className="pk-btn pk-btn-sm border border-[#fecaca] bg-white hover:bg-[#fef2f2] text-[#dc2626] cursor-pointer disabled:opacity-45"
                             >
                               Reject
@@ -470,9 +547,28 @@ export default function AgentApplicationsPage() {
                   {error}
                 </div>
               )}
+
+              {selected.status !== "approved" &&
+                selected.status !== "rejected" &&
+                (!selected.documents?.length ||
+                  selected.documents.some((d) => d.status !== "approved")) && (
+                  <div className="bg-[#fffbeb] border border-[#fde68a] text-[#92400e] rounded-[9px] px-3.5 py-2 text-xs font-medium">
+                    Verify all uploaded documents before approving and issuing this policy.
+                  </div>
+                )}
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
+              {selected.status === "rejected" && (
+                <span className="mr-auto text-xs font-semibold text-[#991b1b]">
+                  Application is permanently rejected and locked.
+                </span>
+              )}
+              {selected.status === "approved" && (
+                <span className="mr-auto text-xs font-semibold text-[#065f46]">
+                  Policy issued ({selected.policy_number || "Approved"}).
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => setSelected(null)}
@@ -487,7 +583,7 @@ export default function AgentApplicationsPage() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => handleReviewAction("query")}
+                      onClick={() => confirmReviewAction("query")}
                       className="pk-btn bg-[#d97706] hover:bg-[#b45309] text-white px-4 py-2 text-xs cursor-pointer disabled:opacity-50"
                     >
                       {busy ? "Sending..." : "Send Query"}
@@ -510,7 +606,7 @@ export default function AgentApplicationsPage() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => handleReviewAction("reject")}
+                      onClick={() => confirmReviewAction("reject")}
                       className="pk-btn pk-btn-warning px-4 py-2 text-xs cursor-pointer disabled:opacity-50"
                     >
                       {busy ? "Rejecting..." : "Confirm Reject"}
@@ -531,9 +627,14 @@ export default function AgentApplicationsPage() {
 
                   <button
                     type="button"
-                    disabled={busy}
-                    onClick={() => handleReviewAction("approve")}
-                    className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer disabled:opacity-50"
+                    disabled={
+                      busy ||
+                      !selected.documents?.length ||
+                      selected.documents.some((d) => d.status !== "approved")
+                    }
+                    title="All uploaded documents must be verified before approving"
+                    onClick={() => confirmReviewAction("approve")}
+                    className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {busy ? "Approving..." : "Approve & Issue Policy"}
                   </button>
@@ -544,86 +645,10 @@ export default function AgentApplicationsPage() {
         </div>
       )}
 
-      {/* SUBMITTED APPLICATION PDF MODAL */}
-      {pdfApp && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-3xl pk-modal flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] pk-no-print">
-              <div className="flex items-center gap-2 text-base font-bold text-[#0f172a]">
-                <span className="text-[#dc2626]">📄</span>
-                <span>Submitted Application PDF — APP-{pdfApp.id}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPdfApp(null)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto space-y-5 text-xs">
-              <div>
-                <h4 className="font-bold text-[#0f766e] text-sm border-b border-[#e2e8f0] pb-1.5 mb-3">
-                  1. Personal Details
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><div className="text-[#64748b]">Title</div><div className="font-bold">{pdfApp.form_data?.title || "—"}</div></div>
-                  <div><div className="text-[#64748b]">First name</div><div className="font-bold">{pdfApp.form_data?.firstName || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Last name</div><div className="font-bold">{pdfApp.form_data?.lastName || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Father&apos;s / Spouse&apos;s name</div><div className="font-bold">{pdfApp.form_data?.fatherOrSpouseName || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Date of birth</div><div className="font-bold">{pdfApp.form_data?.dob || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Age / Gender</div><div className="font-bold">{pdfApp.form_data?.age || "—"} / {pdfApp.form_data?.gender || "—"}</div></div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-[#0f766e] text-sm border-b border-[#e2e8f0] pb-1.5 mb-3">
-                  2. Contact Details
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><div className="text-[#64748b]">Mobile number</div><div className="font-bold">{pdfApp.form_data?.mobile || pdfApp.customer_mobile || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Email ID</div><div className="font-bold">{pdfApp.form_data?.email || pdfApp.customer_email || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Address</div><div className="font-bold">{pdfApp.form_data?.address || "—"}</div></div>
-                  <div><div className="text-[#64748b]">City / State</div><div className="font-bold">{pdfApp.form_data?.city || "—"}, {pdfApp.form_data?.state || "—"}</div></div>
-                  <div><div className="text-[#64748b]">PIN code</div><div className="font-bold">{pdfApp.form_data?.pinCode || "—"}</div></div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-[#0f766e] text-sm border-b border-[#e2e8f0] pb-1.5 mb-3">
-                  3. KYC, Occupation &amp; Policy Summary
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><div className="text-[#64748b]">PAN number</div><div className="font-bold">{pdfApp.form_data?.pan || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Aadhaar number</div><div className="font-bold">{pdfApp.form_data?.aadhaar || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Occupation / Income</div><div className="font-bold">{pdfApp.form_data?.occupationType || "—"} (₹{Number(pdfApp.form_data?.annualIncome || 0).toLocaleString("en-IN")})</div></div>
-                  <div><div className="text-[#64748b]">Nominee</div><div className="font-bold">{pdfApp.form_data?.nomineeName || "—"} ({pdfApp.form_data?.nomineeRelation || "—"})</div></div>
-                  <div><div className="text-[#64748b]">Policy</div><div className="font-bold">{pdfApp.policy_name}</div></div>
-                  <div><div className="text-[#64748b]">Status</div><div className="font-bold">{getApplicationStatusMeta(pdfApp.status).label}</div></div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc] pk-no-print">
-              <button
-                type="button"
-                onClick={() => setPdfApp(null)}
-                className="pk-btn border border-[#cbd5e1] bg-white text-[#334155] px-4 py-2 text-xs cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer"
-              >
-                🖨 Print / Save PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ApplicationPdfModal
+        application={pdfApp}
+        onClose={() => setPdfApp(null)}
+      />
 
       {/* DOCUMENT PREVIEW MODAL */}
       {previewDoc && (
@@ -675,6 +700,20 @@ export default function AgentApplicationsPage() {
           {toast}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmText={confirmState?.confirmText}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getApplicationStatusMeta } from "@/lib/statuses";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 function formatDateTime(val) {
   if (!val) return "—";
@@ -18,6 +19,7 @@ export default function AdminApplicationsPage() {
   const [selected, setSelected] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [docBusyId, setDocBusyId] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
 
   async function loadApplications() {
     const res = await fetch("/api/v1/admin/applications");
@@ -286,16 +288,40 @@ export default function AdminApplicationsPage() {
                             </button>
                             <button
                               type="button"
-                              disabled={docBusyId === d.id || d.status === "approved"}
-                              onClick={() => handleDocVerify(d.id, "approved")}
+                              disabled={
+                                docBusyId === d.id ||
+                                d.status === "approved" ||
+                                ["approved", "rejected"].includes(selected.status)
+                              }
+                              onClick={() =>
+                                setConfirmState({
+                                  title: "Approve Document",
+                                  message: `Verify "${d.document_type}" (${d.file_name || "Document"})?`,
+                                  confirmText: "Approve",
+                                  variant: "primary",
+                                  onConfirm: () => handleDocVerify(d.id, "approved"),
+                                })
+                              }
                               className="pk-btn pk-btn-sm bg-[#0f766e] hover:bg-[#115e59] text-white cursor-pointer disabled:opacity-45"
                             >
                               Approve
                             </button>
                             <button
                               type="button"
-                              disabled={docBusyId === d.id || d.status === "rejected"}
-                              onClick={() => handleDocVerify(d.id, "rejected")}
+                              disabled={
+                                docBusyId === d.id ||
+                                d.status === "rejected" ||
+                                ["approved", "rejected"].includes(selected.status)
+                              }
+                              onClick={() =>
+                                setConfirmState({
+                                  title: "Reject Document",
+                                  message: `Reject "${d.document_type}" (${d.file_name || "Document"})?`,
+                                  confirmText: "Reject",
+                                  variant: "danger",
+                                  onConfirm: () => handleDocVerify(d.id, "rejected"),
+                                })
+                              }
                               className="pk-btn pk-btn-sm pk-btn-warning cursor-pointer disabled:opacity-45"
                             >
                               Reject
@@ -363,6 +389,20 @@ export default function AdminApplicationsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmText={confirmState?.confirmText}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 
 function formatDateOnly(val) {
   if (!val) return "—";
@@ -90,12 +89,6 @@ export default function AgentEarningsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <Link
-            href="/agent/reports"
-            className="pk-btn pk-btn-outline-primary px-3.5 py-2 text-xs"
-          >
-            Reports &amp; CSV Exports →
-          </Link>
         </div>
       </div>
 

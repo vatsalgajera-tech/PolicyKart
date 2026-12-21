@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 function formatDateTime(val) {
   if (!val) return "";
@@ -24,6 +25,7 @@ export default function AgentLinkHistoryPage() {
   const [historyStatus, setHistoryStatus] = useState("all");
   const [copiedKey, setCopiedKey] = useState("");
   const [busyLinkId, setBusyLinkId] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
 
   async function loadLinks() {
     try {
@@ -219,7 +221,15 @@ export default function AgentLinkHistoryPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => handleLinkAction(l.id, "restore")}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Restore Policy Link",
+                            message: `Restore expired/revoked link for "${l.customer_name}"?`,
+                            confirmText: "Restore Link",
+                            variant: "primary",
+                            onConfirm: () => handleLinkAction(l.id, "restore"),
+                          })
+                        }
                         className="pk-btn pk-btn-sm border border-[#a7f3d0] text-[#059669] hover:bg-[#ecfdf5] cursor-pointer disabled:opacity-50"
                       >
                         Restore Link
@@ -245,7 +255,15 @@ export default function AgentLinkHistoryPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => handleLinkAction(l.id, "extend", { days: 7 })}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Extend Link Expiry",
+                            message: `Extend expiry by 7 days for "${l.customer_name}"?`,
+                            confirmText: "Extend Expiry",
+                            variant: "primary",
+                            onConfirm: () => handleLinkAction(l.id, "extend", { days: 7 }),
+                          })
+                        }
                         className="pk-btn pk-btn-sm border border-[#cbd5e1] text-[#334155] hover:bg-[#f8fafc] cursor-pointer disabled:opacity-50"
                       >
                         Extend Expiry
@@ -253,7 +271,15 @@ export default function AgentLinkHistoryPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => handleLinkAction(l.id, "regenerate")}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Regenerate Link Token",
+                            message: `Generate a new token for "${l.customer_name}"? The previous link URL will stop working.`,
+                            confirmText: "Regenerate",
+                            variant: "warning",
+                            onConfirm: () => handleLinkAction(l.id, "regenerate"),
+                          })
+                        }
                         className="pk-btn pk-btn-sm border border-[#5eead4] text-[#0f766e] hover:bg-[#f0fdfa] cursor-pointer disabled:opacity-50"
                       >
                         Regenerate
@@ -262,7 +288,15 @@ export default function AgentLinkHistoryPage() {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => handleLinkAction(l.id, "revoke")}
+                          onClick={() =>
+                            setConfirmState({
+                              title: "Revoke Policy Link",
+                              message: `Revoke the policy link for "${l.customer_name}"?`,
+                              confirmText: "Revoke Link",
+                              variant: "danger",
+                              onConfirm: () => handleLinkAction(l.id, "revoke"),
+                            })
+                          }
                           className="pk-btn pk-btn-sm border border-[#fecaca] text-[#dc2626] hover:bg-[#fef2f2] cursor-pointer disabled:opacity-50"
                         >
                           Revoke
@@ -275,6 +309,20 @@ export default function AgentLinkHistoryPage() {
             })}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmText={confirmState?.confirmText}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }

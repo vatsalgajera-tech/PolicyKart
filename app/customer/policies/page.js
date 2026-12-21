@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { normalizeCategoryType } from "@/lib/eligibility";
+import PolicyCertificateModal from "@/components/documents/PolicyCertificateModal";
 
 function formatDateOnly(val) {
   if (!val) return "—";
@@ -325,64 +326,10 @@ export default function CustomerPoliciesPage() {
         </div>
       )}
 
-      {/* POLICY CERTIFICATE PDF MODAL */}
-      {certPol && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-2xl pk-modal overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] pk-no-print">
-              <div className="flex items-center gap-2 text-base font-bold text-[#0f172a]">
-                <span className="text-[#dc2626]">📄</span>
-                <span>Policy Certificate — {certPol.policy_number}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCertPol(null)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="p-6">
-              <div className="border border-[#e2e8f0] rounded-[12px] p-6 space-y-3 text-xs">
-                <h3 className="text-lg font-extrabold text-[#15803d] border-b border-[#e2e8f0] pb-2">
-                  PolicyKart Policy Certificate
-                </h3>
-                <div><strong>Policy Number:</strong> {certPol.policy_number}</div>
-                <div><strong>Application ID:</strong> APP-{certPol.application_id}</div>
-                <div><strong>Insured:</strong> {certPol.customer_name} ({certPol.customer_code})</div>
-                <div><strong>Plan:</strong> {certPol.policy_name} (UIN: {certPol.uin})</div>
-                <div><strong>Sum Insured:</strong> ₹{Number(certPol.sum_insured || 0).toLocaleString("en-IN")}</div>
-                <div>
-                  <strong>Validity:</strong> {formatDateOnly(certPol.valid_from || certPol.approved_at)} to{" "}
-                  {getValidityEnd(certPol.valid_from || certPol.approved_at, certPol.term_months)}
-                </div>
-                <div>
-                  <strong>Application Total Paid:</strong> ₹
-                  {(Number(certPol.premium_amount || 0) + Number(certPol.tax_fee_amount || 0)).toLocaleString("en-IN")}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc] pk-no-print">
-              <button
-                type="button"
-                onClick={() => setCertPol(null)}
-                className="pk-btn border border-[#cbd5e1] bg-white text-[#334155] px-4 py-2 text-xs cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer"
-              >
-                🖨 Print / Save PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PolicyCertificateModal
+        policy={certPol}
+        onClose={() => setCertPol(null)}
+      />
     </div>
   );
 }

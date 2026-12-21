@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import PaymentReceiptModal from "@/components/documents/PaymentReceiptModal";
 
 function formatDateTime(val) {
   if (!val) return "—";
@@ -213,47 +214,10 @@ export default function AdminPaymentsPage() {
         </div>
       </div>
 
-      {receiptModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-lg pk-modal overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] pk-no-print">
-              <h3 className="text-base font-bold text-[#0f172a]">Payment Receipt</h3>
-              <button
-                type="button"
-                onClick={() => setReceiptModal(null)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6 space-y-3 text-xs">
-              <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-3">
-                <div>
-                  <div className="text-base font-extrabold text-[#0f766e]">PolicyKart</div>
-                  <div className="text-[#64748b]">Official Payment Receipt</div>
-                </div>
-                <div className="text-right font-mono">
-                  <div className="font-bold text-[#0f172a]">{receiptModal.gateway_order_id}</div>
-                  <div className="text-[#64748b]">{formatDateTime(receiptModal.created_at)}</div>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <div className="flex justify-between"><span className="text-[#64748b]">Payer</span><strong>{receiptModal.payer_name}</strong></div>
-                <div className="flex justify-between"><span className="text-[#64748b]">Transaction ID</span><strong className="font-mono">{receiptModal.gateway_txn_id || "—"}</strong></div>
-                <div className="flex justify-between"><span className="text-[#64748b]">Details</span><strong>{receiptModal.policy_name || "Agent Registration Fee"}</strong></div>
-                <div className="flex justify-between border-t border-[#e2e8f0] pt-2 text-sm">
-                  <span className="font-bold">Amount Paid</span>
-                  <strong className="text-[#0f766e]">₹{Number(receiptModal.amount || 0).toLocaleString("en-IN")}</strong>
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc] pk-no-print">
-              <button type="button" onClick={() => setReceiptModal(null)} className="pk-btn border border-[#cbd5e1] bg-white text-[#334155] px-4 py-2 text-xs cursor-pointer">Close</button>
-              <button type="button" onClick={() => window.print()} className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer">🖨 Print / Save PDF</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PaymentReceiptModal
+        receipt={receiptModal}
+        onClose={() => setReceiptModal(null)}
+      />
     </div>
   );
 }

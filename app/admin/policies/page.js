@@ -20,7 +20,7 @@ export default function AdminPoliciesPage() {
 
   const [companyFilter, setCompanyFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("active");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const [viewPolicy, setViewPolicy] = useState(null);
   const [viewTab, setViewTab] = useState("Overview");

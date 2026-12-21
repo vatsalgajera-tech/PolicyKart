@@ -19,9 +19,13 @@ export async function PATCH(req) {
     }
 
     const docRes = await query(
-      `SELECT d.id, d.status, d.application_id, d.document_type, a.agent_id
+      `SELECT d.id, d.status, d.application_id, d.claim_id, d.document_type,
+              a.agent_id, a.status AS app_status,
+              cl.status AS claim_status, a2.agent_id AS claim_agent_id
        FROM documents d
        LEFT JOIN applications a ON a.id = d.application_id
+       LEFT JOIN claims cl ON cl.id = d.claim_id
+       LEFT JOIN applications a2 ON a2.id = cl.application_id
        WHERE d.id = $1 AND d.deleted_at IS NULL
        LIMIT 1`,
       [Number(documentId)]
@@ -31,8 +35,22 @@ export async function PATCH(req) {
       return NextResponse.json({ message: "Document not found." }, { status: 404 });
     }
 
-    if (agent.role === "agent" && Number(doc.agent_id) !== Number(agent.id)) {
+    const ownerAgentId = doc.agent_id ?? doc.claim_agent_id;
+    if (agent.role === "agent" && Number(ownerAgentId) !== Number(agent.id)) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    }
+
+    if (doc.claim_id && ["approved", "rejected", "settled"].includes(doc.claim_status)) {
+      return NextResponse.json(
+        { message: `Cannot update documents because claim is already ${doc.claim_status}.` },
+        { status: 400 }
+      );
+    }
+    if (!doc.claim_id && doc.application_id && ["approved", "rejected"].includes(doc.app_status)) {
+      return NextResponse.json(
+        { message: `Cannot update documents because application is already ${doc.app_status}.` },
+        { status: 400 }
+      );
     }
 
     await query(
@@ -50,6 +68,7 @@ export async function PATCH(req) {
       entityType: "documents",
       entityId: doc.id,
       applicationId: doc.application_id,
+      claimId: doc.claim_id,
       fromStatus: doc.status,
       toStatus: status,
       remarks: `${doc.document_type} ${status}${remarks ? `: ${remarks}` : ""}`,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 const TABS = ["All", "Pending", "Approved", "Rejected"];
 
@@ -27,6 +28,7 @@ export default function AdminCompanyRequestsPage() {
   const [updatingKey, setUpdatingKey] = useState("");
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [confirmState, setConfirmState] = useState(null);
   const [error, setError] = useState("");
 
   async function loadRequests() {
@@ -202,7 +204,15 @@ export default function AdminCompanyRequestsPage() {
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => handleDecision(r.agent_id, r.company_id, "approved")}
+                              onClick={() =>
+                                setConfirmState({
+                                  title: "Approve Company Request",
+                                  message: `Approve "${r.agent_name}"'s partnership request for "${r.company_name}"?`,
+                                  confirmText: "Approve",
+                                  variant: "primary",
+                                  onConfirm: () => handleDecision(r.agent_id, r.company_id, "approved"),
+                                })
+                              }
                               className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer disabled:opacity-60"
                             >
                               Approve
@@ -290,6 +300,20 @@ export default function AdminCompanyRequestsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmText={confirmState?.confirmText}
+        variant={confirmState?.variant}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }

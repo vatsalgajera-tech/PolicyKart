@@ -1,12 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import PaymentReceiptModal from "@/components/documents/PaymentReceiptModal";
+import PolicyCertificateModal from "@/components/documents/PolicyCertificateModal";
+import ApplicationPdfModal from "@/components/documents/ApplicationPdfModal";
 
 function toCsv(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return "";
   const headers = Object.keys(rows[0]);
   const esc = (v) => {
-    const s = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    const s =
+      v == null
+        ? ""
+        : Array.isArray(v)
+          ? v.map((item) => (typeof item === "object" ? JSON.stringify(item) : String(item))).join(", ")
+          : typeof v === "object"
+            ? JSON.stringify(v)
+            : String(v);
     return `"${s.replace(/"/g, '""')}"`;
   };
   return [headers.join(","), ...rows.map((r) => headers.map((h) => esc(r[h])).join(","))].join("\n");
@@ -41,9 +51,28 @@ function getValidityEnd(validFrom, termMonths) {
   return d.toISOString().slice(0, 10);
 }
 
+function formatHeader(key) {
+  return String(key || "")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatCellValue(val) {
+  if (val == null || val === "") return "—";
+  if (typeof val === "boolean") return val ? "Yes" : "No";
+  if (typeof val === "object") return JSON.stringify(val);
+  const str = String(val);
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) {
+    return str.slice(0, 10);
+  }
+  return str;
+}
+
 export default function ReportsCenter({ title, subtitle }) {
   const [data, setData] = useState({ reports: [], receipts: [], documents: [], certificates: [] });
   const [loading, setLoading] = useState(true);
+  const [activeKey, setActiveKey] = useState("");
+  const [reportSearch, setReportSearch] = useState("");
   const [receiptModal, setReceiptModal] = useState(null);
   const [certModal, setCertModal] = useState(null);
   const [appPdfModal, setAppPdfModal] = useState(null);
@@ -61,6 +90,7 @@ export default function ReportsCenter({ title, subtitle }) {
             documents: Array.isArray(d.documents) ? d.documents : [],
             certificates: Array.isArray(d.certificates) ? d.certificates : [],
           });
+          setActiveKey((prev) => prev || d.reports[0]?.key || "");
         }
       })
       .finally(() => {
@@ -70,6 +100,30 @@ export default function ReportsCenter({ title, subtitle }) {
       active = false;
     };
   }, []);
+
+  const activeReport = useMemo(
+    () => data.reports.find((r) => r.key === activeKey) || data.reports[0] || null,
+    [data.reports, activeKey]
+  );
+
+  const reportColumns = useMemo(() => {
+    const rows = activeReport?.rows;
+    if (!Array.isArray(rows) || rows.length === 0) return [];
+    return Object.keys(rows[0]);
+  }, [activeReport]);
+
+  const filteredReportRows = useMemo(() => {
+    const rows = activeReport?.rows || [];
+    const q = reportSearch.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((row) =>
+      Object.values(row).some((val) => {
+        if (val == null) return false;
+        const text = typeof val === "object" ? JSON.stringify(val) : String(val);
+        return text.toLowerCase().includes(q);
+      })
+    );
+  }, [activeReport, reportSearch]);
 
   function handleDownloadAll() {
     for (const r of data.reports) {
@@ -93,44 +147,140 @@ export default function ReportsCenter({ title, subtitle }) {
           disabled={loading || data.reports.every((r) => !r.rows?.length)}
           className="pk-btn pk-btn-primary px-4 py-2 text-xs w-fit cursor-pointer disabled:opacity-50"
         >
-          ☁ Download All CSVs
+          Download All CSVs
         </button>
       </div>
 
-      {/* Eligible CSV Reports Grid */}
+      {/* Unified Reports & CSV Explorer */}
       {loading ? (
         <div className="pk-card p-8 text-center text-xs text-[#64748b]">Loading reports...</div>
+      ) : data.reports.length === 0 ? (
+        <div className="pk-card p-8 text-center text-xs text-[#64748b]">No reports available.</div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {data.reports.map((r) => (
-            <div key={r.key} className="pk-card p-5 flex flex-col justify-between gap-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="w-10 h-10 rounded-[10px] bg-[#d1fae5]/70 text-[#0f766e] flex items-center justify-center shrink-0">
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                    </svg>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#f8fafc] border border-[#e2e8f0] text-[11px] font-bold text-[#334155]">
-                    {r.rows?.length || 0} records
-                  </span>
-                </div>
+        <div className="pk-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#e2e8f0] space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {data.reports.map((r) => {
+                const isSelected = activeReport?.key === r.key;
+                return (
+                  <button
+                    key={r.key}
+                    type="button"
+                    onClick={() => {
+                      setActiveKey(r.key);
+                      setReportSearch("");
+                    }}
+                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[9px] text-xs font-semibold border transition cursor-pointer ${
+                      isSelected
+                        ? "bg-[#0f766e] text-white border-[#0f766e] shadow-sm"
+                        : "bg-white text-[#334155] border-[#e2e8f0] hover:bg-[#f8fafc]"
+                    }`}
+                  >
+                    <span>{r.title}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        isSelected
+                          ? "bg-white/20 text-white"
+                          : "bg-[#f1f5f9] text-[#475569]"
+                      }`}
+                    >
+                      {r.rows?.length || 0}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeReport && (
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
                 <div>
-                  <h2 className="text-sm font-bold text-[#0f172a]">{r.title}</h2>
-                  <p className="text-xs text-[#64748b] mt-1 leading-relaxed">{r.description}</p>
+                  <h2 className="text-sm font-bold text-[#0f172a]">{activeReport.title}</h2>
+                  <p className="text-xs text-[#64748b] mt-0.5">
+                    {activeReport.description} ({filteredReportRows.length} of{" "}
+                    {activeReport.rows?.length || 0} records)
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="search"
+                    value={reportSearch}
+                    onChange={(e) => setReportSearch(e.target.value)}
+                    placeholder={`Search ${activeReport.title.toLowerCase()}...`}
+                    className="pk-input bg-white text-xs w-56"
+                  />
+                  <button
+                    type="button"
+                    disabled={!activeReport.rows?.length}
+                    onClick={() =>
+                      downloadCsv(`policykart_${activeReport.key}.csv`, activeReport.rows)
+                    }
+                    className="pk-btn border border-[#0f766e] bg-white hover:bg-[#f0fdfa] text-[#0f766e] px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-45"
+                  >
+                    ↓ Download CSV
+                  </button>
                 </div>
               </div>
+            )}
+          </div>
 
-              <button
-                type="button"
-                disabled={!r.rows?.length}
-                onClick={() => downloadCsv(`policykart_${r.key}.csv`, r.rows)}
-                className="w-full pk-btn border border-[#0f766e] bg-white hover:bg-[#f0fdfa] text-[#0f766e] py-2 text-xs font-bold cursor-pointer disabled:opacity-45"
-              >
-                ↓ Download CSV
-              </button>
-            </div>
-          ))}
+          <div className="overflow-x-auto max-h-[420px]">
+            <table className="w-full text-left border-collapse pk-table">
+              <thead>
+                <tr>
+                  {reportColumns.map((col) => (
+                    <th key={col} className="whitespace-nowrap">
+                      {formatHeader(col)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="text-xs">
+                {filteredReportRows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={Math.max(1, reportColumns.length)}
+                      className="text-center py-8 text-[#64748b]"
+                    >
+                      No records found for this report.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredReportRows.map((row, idx) => (
+                    <tr key={row.id ?? row.application_id ?? row.app_id ?? row.claim_id ?? idx}>
+                      {reportColumns.map((col) => {
+                        const val = row[col];
+                        if (Array.isArray(val)) {
+                          return (
+                            <td key={col} className="text-[#334155]">
+                              {val.length === 0 ? (
+                                "—"
+                              ) : (
+                                <div className="flex flex-wrap gap-1 min-w-[120px]">
+                                  {val.map((item, i) => (
+                                    <span
+                                      key={`${col}-${i}`}
+                                      className="px-2 py-0.5 rounded bg-[#f0fdfa] border border-[#ccfbf1] text-[11px] font-medium text-[#0f766e] whitespace-nowrap"
+                                    >
+                                      {typeof item === "object" ? JSON.stringify(item) : String(item)}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                          );
+                        }
+                        return (
+                          <td key={col} className="text-[#334155] whitespace-nowrap max-w-[260px] truncate">
+                            {formatCellValue(val)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -167,13 +317,12 @@ export default function ReportsCenter({ title, subtitle }) {
                     <td className="text-[#334155]">{c.agent_name}</td>
                     <td>
                       <span
-                        className={`pk-badge capitalize ${
-                          c.status === "approved"
+                        className={`pk-badge capitalize ${c.status === "approved"
                             ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
                             : c.status === "rejected"
                               ? "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]"
                               : "bg-[#f1f5f9] text-[#334155] border border-[#cbd5e1]"
-                        }`}
+                          }`}
                       >
                         {c.status}
                       </span>
@@ -181,9 +330,9 @@ export default function ReportsCenter({ title, subtitle }) {
                     <td className="text-[#334155]">
                       {c.status === "approved"
                         ? `${formatDateOnly(c.valid_from || c.approved_at)} to ${getValidityEnd(
-                            c.valid_from || c.approved_at,
-                            c.term_months
-                          )}`
+                          c.valid_from || c.approved_at,
+                          c.term_months
+                        )}`
                         : "—"}
                     </td>
                     <td className="text-right">
@@ -300,18 +449,10 @@ export default function ReportsCenter({ title, subtitle }) {
 
       {/* Payment Receipts (Printable PDF) */}
       <div className="pk-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-4 border-b border-[#e2e8f0]">
           <h2 className="text-sm font-bold text-[#0f172a]">
             Payment Receipts (Printable PDF)
           </h2>
-          <button
-            type="button"
-            disabled={data.receipts.length === 0}
-            onClick={() => downloadCsv("policykart_payment_receipts.csv", data.receipts)}
-            className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#334155] cursor-pointer disabled:opacity-45"
-          >
-            ↓ Export Payments CSV
-          </button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse pk-table">
@@ -372,139 +513,20 @@ export default function ReportsCenter({ title, subtitle }) {
         </div>
       </div>
 
-      {/* PRINTABLE RECEIPT MODAL */}
-      {receiptModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-lg pk-modal overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] pk-no-print">
-              <h3 className="text-base font-bold text-[#0f172a]">Payment Receipt</h3>
-              <button
-                type="button"
-                onClick={() => setReceiptModal(null)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6 space-y-4 text-xs">
-              <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-3">
-                <div>
-                  <div className="text-base font-extrabold text-[#0f766e]">PolicyKart</div>
-                  <div className="text-[#64748b]">Official Payment Receipt</div>
-                </div>
-                <div className="text-right font-mono">
-                  <div className="font-bold text-[#0f172a]">{receiptModal.receipt_no}</div>
-                  <div className="text-[#64748b]">{formatDateOnly(receiptModal.created_at)}</div>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <div className="flex justify-between"><span className="text-[#64748b]">Payer</span><strong>{receiptModal.payer_name}</strong></div>
-                <div className="flex justify-between"><span className="text-[#64748b]">Advisor</span><strong>{receiptModal.agent_name}</strong></div>
-                <div className="flex justify-between"><span className="text-[#64748b]">Payment Type</span><strong className="capitalize">{String(receiptModal.payment_type || "").replace("_", " ")}</strong></div>
-                <div className="flex justify-between"><span className="text-[#64748b]">Transaction ID</span><strong className="font-mono">{receiptModal.txn_id || "—"}</strong></div>
-                <div className="flex justify-between border-t border-[#e2e8f0] pt-2 text-sm">
-                  <span className="font-bold">Amount Paid</span>
-                  <strong className="text-[#0f766e]">₹{Number(receiptModal.amount || 0).toLocaleString("en-IN")}</strong>
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc] pk-no-print">
-              <button
-                type="button"
-                onClick={() => setReceiptModal(null)}
-                className="pk-btn border border-[#cbd5e1] bg-white text-[#334155] px-4 py-2 text-xs cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer"
-              >
-                🖨 Print / Save PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PaymentReceiptModal
+        receipt={receiptModal}
+        onClose={() => setReceiptModal(null)}
+      />
 
-      {/* POLICY CERTIFICATE MODAL */}
-      {certModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-2xl pk-modal overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] pk-no-print">
-              <h3 className="text-base font-bold text-[#0f172a]">
-                Policy Certificate — {certModal.policy_number}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCertModal(null)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6">
-              <div className="border border-[#e2e8f0] rounded-[12px] p-6 space-y-2.5 text-xs">
-                <h4 className="text-lg font-extrabold text-[#15803d] border-b border-[#e2e8f0] pb-2">
-                  PolicyKart Policy Certificate
-                </h4>
-                <div><strong>Policy Number:</strong> {certModal.policy_number}</div>
-                <div><strong>Application ID:</strong> APP-{certModal.application_id}</div>
-                <div><strong>Insured:</strong> {certModal.customer_name} ({certModal.customer_code})</div>
-                <div><strong>Plan:</strong> {certModal.policy_name} (UIN: {certModal.policy_uin})</div>
-                <div><strong>Sum Insured:</strong> ₹{Number(certModal.sum_insured || 0).toLocaleString("en-IN")}</div>
-                <div>
-                  <strong>Validity:</strong> {formatDateOnly(certModal.valid_from || certModal.approved_at)} to{" "}
-                  {getValidityEnd(certModal.valid_from || certModal.approved_at, certModal.term_months)}
-                </div>
-                <div>
-                  <strong>Application Total Paid:</strong> ₹
-                  {(Number(certModal.premium_amount || 0) + Number(certModal.tax_fee_amount || 0)).toLocaleString("en-IN")}
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc] pk-no-print">
-              <button type="button" onClick={() => setCertModal(null)} className="pk-btn border border-[#cbd5e1] bg-white text-[#334155] px-4 py-2 text-xs cursor-pointer">Close</button>
-              <button type="button" onClick={() => window.print()} className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer">🖨 Print / Save PDF</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PolicyCertificateModal
+        policy={certModal}
+        onClose={() => setCertModal(null)}
+      />
 
-      {/* APPLICATION PDF MODAL */}
-      {appPdfModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-2xl pk-modal overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] pk-no-print">
-              <h3 className="text-base font-bold text-[#0f172a]">
-                Submitted Application PDF — APP-{appPdfModal.application_id}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setAppPdfModal(null)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6 space-y-3 text-xs max-h-[70vh] overflow-y-auto">
-              <div className="grid grid-cols-2 gap-3 border border-[#e2e8f0] rounded-[10px] p-4">
-                <div><span className="text-[#64748b]">Applicant:</span> <strong>{appPdfModal.form_data?.firstName} {appPdfModal.form_data?.lastName || appPdfModal.customer_name}</strong></div>
-                <div><span className="text-[#64748b]">Policy:</span> <strong>{appPdfModal.policy_name}</strong></div>
-                <div><span className="text-[#64748b]">PAN:</span> <strong>{appPdfModal.form_data?.pan || "—"}</strong></div>
-                <div><span className="text-[#64748b]">Aadhaar:</span> <strong>{appPdfModal.form_data?.aadhaar || "—"}</strong></div>
-                <div><span className="text-[#64748b]">Nominee:</span> <strong>{appPdfModal.form_data?.nomineeName || "—"}</strong></div>
-                <div><span className="text-[#64748b]">Status:</span> <strong className="capitalize">{appPdfModal.status}</strong></div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc] pk-no-print">
-              <button type="button" onClick={() => setAppPdfModal(null)} className="pk-btn border border-[#cbd5e1] bg-white text-[#334155] px-4 py-2 text-xs cursor-pointer">Close</button>
-              <button type="button" onClick={() => window.print()} className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer">🖨 Print / Save PDF</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ApplicationPdfModal
+        application={appPdfModal}
+        onClose={() => setAppPdfModal(null)}
+      />
 
       {/* DOCUMENT PREVIEW MODAL */}
       {previewDoc && (

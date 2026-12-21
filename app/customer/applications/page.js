@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getApplicationStatusMeta } from "@/lib/statuses";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import ApplicationPdfModal from "@/components/documents/ApplicationPdfModal";
 
 function formatDateTime(val) {
   if (!val) return "—";
@@ -29,6 +30,10 @@ export default function CustomerApplicationsPage() {
 
   const [trackApp, setTrackApp] = useState(null);
   const [replyText, setReplyText] = useState("");
+  const [replyDocType, setReplyDocType] = useState("Query Supporting Document");
+  const [replyDocs, setReplyDocs] = useState([]);
+  const [replyUploading, setReplyUploading] = useState(false);
+  const [replyError, setReplyError] = useState("");
   const [replying, setReplying] = useState(false);
 
   const [pdfApp, setPdfApp] = useState(null);
@@ -104,10 +109,57 @@ export default function CustomerApplicationsPage() {
     }
   }
 
+  function openTrackModal(app) {
+    setTrackApp(app);
+    setReplyText("");
+    setReplyDocType("Query Supporting Document");
+    setReplyDocs([]);
+    setReplyError("");
+  }
+
+  async function handleReplyFileUpload(e) {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setReplyUploading(true);
+    setReplyError("");
+    try {
+      for (const f of files) {
+        const fd = new FormData();
+        fd.append("file", f);
+        fd.append("documentType", replyDocType.trim() || "Query Supporting Document");
+        const res = await fetch("/api/v1/public/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (res.ok && data.documentId) {
+          setReplyDocs((prev) => [
+            ...prev,
+            {
+              id: data.documentId,
+              file_name: data.fileName || f.name,
+              document_type: replyDocType.trim() || "Query Supporting Document",
+              file_path: data.filePath,
+            },
+          ]);
+        } else {
+          setReplyError(data.message || "Failed to upload document.");
+        }
+      }
+    } catch {
+      setReplyError("Failed to upload document. Please try again.");
+    } finally {
+      setReplyUploading(false);
+      e.target.value = "";
+    }
+  }
+
   async function handleReplyQuery(e) {
     e.preventDefault();
-    if (!trackApp || !replyText.trim()) return;
+    if (!trackApp) return;
+    if (!replyText.trim() && replyDocs.length === 0) {
+      setReplyError("Please enter a reply message or attach at least one document.");
+      return;
+    }
     setReplying(true);
+    setReplyError("");
     try {
       const res = await fetch("/api/v1/customer/applications", {
         method: "POST",
@@ -116,13 +168,20 @@ export default function CustomerApplicationsPage() {
           action: "reply_query",
           applicationId: trackApp.id,
           message: replyText.trim(),
+          documentIds: replyDocs.map((d) => d.id),
         }),
       });
-      if (res.ok) {
-        setReplyText("");
-        await loadApplications();
-        setTrackApp(null);
+      const data = await res.json();
+      if (!res.ok) {
+        setReplyError(data.message || "Failed to submit reply.");
+        return;
       }
+      setReplyText("");
+      setReplyDocs([]);
+      await loadApplications();
+      setTrackApp(null);
+    } catch {
+      setReplyError("Failed to submit reply. Please try again.");
     } finally {
       setReplying(false);
     }
@@ -224,7 +283,7 @@ export default function CustomerApplicationsPage() {
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setTrackApp(a)}
+                            onClick={() => openTrackModal(a)}
                             className="pk-btn pk-btn-sm border border-[#99f6e4] bg-white hover:bg-[#f0fdfa] text-[#0f766e] cursor-pointer"
                           >
                             View / Track
@@ -232,7 +291,7 @@ export default function CustomerApplicationsPage() {
                           {a.status === "query" && (
                             <button
                               type="button"
-                              onClick={() => setTrackApp(a)}
+                              onClick={() => openTrackModal(a)}
                               className="pk-btn pk-btn-sm bg-[#dc2626] hover:bg-[#b91c1c] text-white cursor-pointer"
                             >
                               Respond to Query
@@ -396,18 +455,45 @@ export default function CustomerApplicationsPage() {
                 {trackApp.documents?.length === 0 ? (
                   <p className="text-[#64748b]">No documents uploaded.</p>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {trackApp.documents.map((d) => (
-                      <a
-                        key={d.id}
-                        href={d.file_path}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] hover:bg-[#f0fdfa] text-[#0f172a] font-medium"
-                      >
-                        {getFileName(d.file_path)}
-                      </a>
-                    ))}
+                  <div className="space-y-2">
+                    {trackApp.documents.map((d) => {
+                      const docUrl = d.file_path?.startsWith("/api/v1/documents/")
+                        ? d.file_path
+                        : `/api/v1/documents/${d.id}`;
+                      const stCls =
+                        d.status === "approved"
+                          ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
+                          : d.status === "rejected"
+                            ? "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]"
+                            : "bg-[#fef3c7] text-[#92400e] border border-[#fde68a]";
+                      return (
+                        <div
+                          key={d.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc]"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-[#0f172a]">{d.document_type}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${stCls}`}>
+                                {d.status === "approved" ? "Verified" : d.status}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[#64748b] truncate">
+                              {d.file_name || getFileName(d.file_path)}
+                              {d.created_at ? ` • ${formatDateTime(d.created_at)}` : ""}
+                            </div>
+                          </div>
+                          <a
+                            href={docUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white hover:bg-[#f0fdfa] text-[#0f766e]"
+                          >
+                            View / Download
+                          </a>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -435,20 +521,82 @@ export default function CustomerApplicationsPage() {
               )}
 
               {trackApp.status === "query" && (
-                <form onSubmit={handleReplyQuery} className="border border-[#fde68a] bg-[#fffbeb] rounded-[10px] p-4 space-y-2.5">
-                  <div className="font-bold text-[#92400e]">Agent Query — Reply Required</div>
+                <form onSubmit={handleReplyQuery} className="border border-[#fde68a] bg-[#fffbeb] rounded-[10px] p-4 space-y-3">
+                  <div className="font-bold text-[#92400e]">Agent Query — Reply &amp; Document Upload</div>
                   <textarea
                     rows={2}
                     className="pk-input w-full bg-white"
                     placeholder="Type your response to the advisor..."
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    required
                   />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-semibold text-[#92400e] mb-1">
+                        Document Label
+                      </label>
+                      <select
+                        className="pk-input w-full bg-white"
+                        value={replyDocType}
+                        onChange={(e) => setReplyDocType(e.target.value)}
+                      >
+                        <option value="Query Supporting Document">Query Supporting Document</option>
+                        <option value="PAN Card">PAN Card</option>
+                        <option value="Aadhaar / ID Proof">Aadhaar / ID Proof</option>
+                        <option value="Income Proof">Income Proof</option>
+                        <option value="Bank Cancelled Cheque">Bank Cancelled Cheque</option>
+                        <option value="Address Proof">Address Proof</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[#92400e] mb-1">
+                        Attach Supporting Document(s) (PDF, JPG, PNG)
+                      </label>
+                      <input
+                        type="file"
+                        multiple
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        onChange={handleReplyFileUpload}
+                        className="pk-input w-full bg-white"
+                      />
+                    </div>
+                  </div>
+                  {replyUploading && (
+                    <div className="text-[11px] text-[#0f766e] font-medium">Uploading document...</div>
+                  )}
+                  {replyDocs.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {replyDocs.map((d) => (
+                        <span
+                          key={d.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#ecfdf5] border border-[#a7f3d0] text-[#065f46] text-[11px] font-medium"
+                        >
+                          <span>
+                            {d.document_type}: {d.file_name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReplyDocs((prev) => prev.filter((item) => item.id !== d.id))
+                            }
+                            className="text-[#065f46] hover:text-[#dc2626] font-bold cursor-pointer"
+                            aria-label={`Remove ${d.file_name}`}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {replyError && (
+                    <div className="bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-[8px] px-3 py-1.5">
+                      {replyError}
+                    </div>
+                  )}
                   <button
                     type="submit"
-                    disabled={replying}
-                    className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer"
+                    disabled={replying || replyUploading}
+                    className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer disabled:opacity-50"
                   >
                     {replying ? "Sending..." : "Submit Reply"}
                   </button>
@@ -475,94 +623,10 @@ export default function CustomerApplicationsPage() {
         </div>
       )}
 
-      {/* SUBMITTED APPLICATION PDF MODAL */}
-      {pdfApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-3xl pk-modal flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0]">
-              <div className="flex items-center gap-2 text-base font-bold text-[#0f172a]">
-                <span className="text-[#dc2626]">📄</span>
-                <span>Submitted Application PDF — APP-{pdfApp.id}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPdfApp(null)}
-                className="text-[#64748b] hover:text-[#0f172a] text-xl leading-none cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto space-y-5 text-xs">
-              <div>
-                <h4 className="font-bold text-[#0f766e] text-sm border-b border-[#e2e8f0] pb-1.5 mb-3">
-                  1. Personal Details
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><div className="text-[#64748b]">Title</div><div className="font-bold">{pdfApp.form_data?.title || "—"}</div></div>
-                  <div><div className="text-[#64748b]">First name</div><div className="font-bold">{pdfApp.form_data?.firstName || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Last name</div><div className="font-bold">{pdfApp.form_data?.lastName || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Father&apos;s / Spouse&apos;s name</div><div className="font-bold">{pdfApp.form_data?.fatherOrSpouseName || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Date of birth</div><div className="font-bold">{pdfApp.form_data?.dob || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Age / Gender</div><div className="font-bold">{pdfApp.form_data?.age || "—"} / {pdfApp.form_data?.gender || "—"}</div></div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-[#0f766e] text-sm border-b border-[#e2e8f0] pb-1.5 mb-3">
-                  2. Contact Details
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><div className="text-[#64748b]">Mobile number</div><div className="font-bold">{pdfApp.form_data?.mobile || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Email ID</div><div className="font-bold">{pdfApp.form_data?.email || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Address</div><div className="font-bold">{pdfApp.form_data?.address || "—"}</div></div>
-                  <div><div className="text-[#64748b]">City / State</div><div className="font-bold">{pdfApp.form_data?.city || "—"}, {pdfApp.form_data?.state || "—"}</div></div>
-                  <div><div className="text-[#64748b]">PIN code</div><div className="font-bold">{pdfApp.form_data?.pinCode || "—"}</div></div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-[#0f766e] text-sm border-b border-[#e2e8f0] pb-1.5 mb-3">
-                  3. KYC &amp; Identity
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><div className="text-[#64748b]">PAN number</div><div className="font-bold">{pdfApp.form_data?.pan || "—"}</div></div>
-                  <div><div className="text-[#64748b]">Aadhaar number</div><div className="font-bold">{pdfApp.form_data?.aadhaar || "—"}</div></div>
-                  <div><div className="text-[#64748b]">ID Proof Type</div><div className="font-bold">{pdfApp.form_data?.idProofType || "—"}</div></div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-[#0f766e] text-sm border-b border-[#e2e8f0] pb-1.5 mb-3">
-                  4. Occupation, Nominee &amp; Policy Summary
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div><div className="text-[#64748b]">Occupation / Employer</div><div className="font-bold">{pdfApp.form_data?.occupationType || "—"} ({pdfApp.form_data?.employerName || "—"})</div></div>
-                  <div><div className="text-[#64748b]">Nominee</div><div className="font-bold">{pdfApp.form_data?.nomineeName || "—"} ({pdfApp.form_data?.nomineeRelation || "—"})</div></div>
-                  <div><div className="text-[#64748b]">Policy</div><div className="font-bold">{pdfApp.policy_name}</div></div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc] pk-no-print">
-              <button
-                type="button"
-                onClick={() => setPdfApp(null)}
-                className="pk-btn border border-[#cbd5e1] bg-white text-[#334155] px-4 py-2 text-xs cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer"
-              >
-                🖨 Print / Save PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ApplicationPdfModal
+        application={pdfApp}
+        onClose={() => setPdfApp(null)}
+      />
       <ConfirmModal
         open={Boolean(confirmRemove)}
         title="Remove Draft Application"

@@ -124,11 +124,12 @@ export default function AgentCustomersPage() {
   }
 
   function fillDemo() {
+    const suffix = String(Math.floor(10000000 + Math.random() * 89999999));
     setForm({
       ...EMPTY_FORM,
       name: "Rahul Sharma",
-      mobile: "9876543210",
-      email: "rahul.sharma@example.com",
+      mobile: `98${suffix}`,
+      email: `rahul.${suffix.slice(-4)}@example.com`,
       age: "30",
       gender: "Male",
       city: "Mumbai",
@@ -168,6 +169,7 @@ export default function AgentCustomersPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          customerId: editingCustomer?.id || null,
           name: form.name.trim(),
           mobile: form.mobile.trim(),
           email: form.email.trim(),
@@ -199,6 +201,8 @@ export default function AgentCustomersPage() {
       }
       setModalOpen(false);
       await loadCustomers();
+    } catch {
+      setError("Failed to save customer. Please try again.");
     } finally {
       setSaving(false);
     }

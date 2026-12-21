@@ -38,9 +38,9 @@ export async function GET() {
 
     const [docsRes, queriesRes, trackRes] = await Promise.all([
       query(
-        `SELECT id, application_id, document_type, file_path, file_name, mime_type, file_size, status, remarks
+        `SELECT id, application_id, document_type, file_path, file_name, mime_type, file_size, status, remarks, created_at
          FROM documents
-         WHERE application_id = ANY($1::bigint[]) AND deleted_at IS NULL
+         WHERE application_id = ANY($1::bigint[]) AND claim_id IS NULL AND deleted_at IS NULL
          ORDER BY id ASC`,
         [appIds]
       ),
@@ -121,7 +121,34 @@ export async function PATCH(req) {
       return NextResponse.json({ message: "Application not found." }, { status: 404 });
     }
 
+    if (["approved", "rejected"].includes(app.status)) {
+      return NextResponse.json(
+        { message: `Application is already ${app.status} and cannot be modified.` },
+        { status: 400 }
+      );
+    }
+
     if (action === "approve") {
+      const docsRes = await query(
+        `SELECT id, status
+         FROM documents
+         WHERE application_id = $1 AND claim_id IS NULL AND deleted_at IS NULL`,
+        [app.id]
+      );
+      if (docsRes.rows.length === 0) {
+        return NextResponse.json(
+          { message: "At least one uploaded document must be verified before approving." },
+          { status: 400 }
+        );
+      }
+      const unverified = docsRes.rows.filter((d) => d.status !== "approved");
+      if (unverified.length > 0) {
+        return NextResponse.json(
+          { message: "All uploaded documents must be verified before approving this application." },
+          { status: 400 }
+        );
+      }
+
       const settingRes = await query(`SELECT id FROM settings ORDER BY id DESC LIMIT 1`);
       const settingId = settingRes.rows[0]?.id;
       if (!settingId) {

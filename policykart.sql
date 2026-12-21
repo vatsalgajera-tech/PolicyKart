@@ -321,6 +321,7 @@ CREATE TABLE applications (
   commission_paid_at TIMESTAMPTZ,
   created_at         TIMESTAMPTZ   NOT NULL DEFAULT now(),
   updated_at         TIMESTAMPTZ   NOT NULL DEFAULT now(),
+  deleted_at         TIMESTAMPTZ,
   created_by         BIGINT REFERENCES users(id),
   updated_by         BIGINT REFERENCES users(id),
   -- approved rows must carry the issued-policy and commission snapshot

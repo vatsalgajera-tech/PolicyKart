@@ -81,10 +81,13 @@ function CustomerClaimsContent() {
         const fd = new FormData();
         fd.append("file", f);
         fd.append("documentType", "Claim Query Supporting Document");
-        const res = await fetch("/api/v1/documents", { method: "POST", body: fd });
+        const res = await fetch("/api/v1/public/upload", { method: "POST", body: fd });
         const data = await res.json();
-        if (res.ok && data.document) {
-          setReplyDocs((prev) => [...prev, data.document]);
+        if (res.ok && data.documentId) {
+          setReplyDocs((prev) => [
+            ...prev,
+            { id: data.documentId, file_name: data.fileName || f.name },
+          ]);
         } else {
           setReplyError(data.message || "Failed to upload document.");
         }

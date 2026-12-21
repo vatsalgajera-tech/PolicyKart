@@ -123,6 +123,26 @@ export async function PATCH(req) {
     }
 
     if (action === "approve") {
+      const docsRes = await query(
+        `SELECT id, status
+         FROM documents
+         WHERE claim_id = $1 AND deleted_at IS NULL`,
+        [claim.id]
+      );
+      if (docsRes.rows.length === 0) {
+        return NextResponse.json(
+          { message: "At least one claim document must be verified before approving." },
+          { status: 400 }
+        );
+      }
+      const unverified = docsRes.rows.filter((d) => d.status !== "approved");
+      if (unverified.length > 0) {
+        return NextResponse.json(
+          { message: "All uploaded claim documents must be verified before approving." },
+          { status: 400 }
+        );
+      }
+
       const assessed = Number(b.assessed ?? claim.claim_amount ?? 0);
       const depreciation = Number(b.depreciation ?? 0);
       const deductible = Number(b.deductible ?? 0);

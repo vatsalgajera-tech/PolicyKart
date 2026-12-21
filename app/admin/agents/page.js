@@ -500,7 +500,15 @@ export default function AdminAgentsPage() {
                       <button
                         type="button"
                         disabled={updating}
-                        onClick={() => updateAgent(selected.id, { kycStatus: "approved" })}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Approve KYC Document",
+                            message: `Approve IRDAI license KYC document for "${selected.name}"?`,
+                            confirmText: "Approve KYC",
+                            variant: "primary",
+                            onConfirm: () => updateAgent(selected.id, { kycStatus: "approved" }),
+                          })
+                        }
                         className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer"
                       >
                         Approve
@@ -508,7 +516,15 @@ export default function AdminAgentsPage() {
                       <button
                         type="button"
                         disabled={updating}
-                        onClick={() => updateAgent(selected.id, { kycStatus: "rejected" })}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Reject KYC Document",
+                            message: `Reject IRDAI license KYC document for "${selected.name}"?`,
+                            confirmText: "Reject KYC",
+                            variant: "danger",
+                            onConfirm: () => updateAgent(selected.id, { kycStatus: "rejected" }),
+                          })
+                        }
                         className="pk-btn pk-btn-sm pk-btn-warning cursor-pointer"
                       >
                         Reject
@@ -543,7 +559,15 @@ export default function AdminAgentsPage() {
                       <button
                         type="button"
                         disabled={updating}
-                        onClick={() => updateAgent(selected.id, { paymentStatus: "success" })}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Verify Registration Payment",
+                            message: `Mark registration fee payment as verified for "${selected.name}"?`,
+                            confirmText: "Verify Payment",
+                            variant: "primary",
+                            onConfirm: () => updateAgent(selected.id, { paymentStatus: "success" }),
+                          })
+                        }
                         className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer"
                       >
                         Verify Payment
@@ -551,7 +575,15 @@ export default function AdminAgentsPage() {
                       <button
                         type="button"
                         disabled={updating}
-                        onClick={() => updateAgent(selected.id, { paymentStatus: "failed" })}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Reject Registration Payment",
+                            message: `Mark registration fee payment as failed for "${selected.name}"?`,
+                            confirmText: "Reject Payment",
+                            variant: "danger",
+                            onConfirm: () => updateAgent(selected.id, { paymentStatus: "failed" }),
+                          })
+                        }
                         className="pk-btn pk-btn-sm pk-btn-warning cursor-pointer"
                       >
                         Reject
@@ -603,9 +635,16 @@ export default function AdminAgentsPage() {
                                     type="button"
                                     disabled={updating}
                                     onClick={() =>
-                                      updateAgent(selected.id, {
-                                        companyId: c.company_id,
-                                        companyStatus: "approved",
+                                      setConfirmState({
+                                        title: "Approve Company Partnership",
+                                        message: `Approve "${selected.name}" to sell "${c.company_name}" policies?`,
+                                        confirmText: "Approve",
+                                        variant: "primary",
+                                        onConfirm: () =>
+                                          updateAgent(selected.id, {
+                                            companyId: c.company_id,
+                                            companyStatus: "approved",
+                                          }),
                                       })
                                     }
                                     className="pk-btn pk-btn-sm pk-btn-primary cursor-pointer"
@@ -616,9 +655,16 @@ export default function AdminAgentsPage() {
                                     type="button"
                                     disabled={updating}
                                     onClick={() =>
-                                      updateAgent(selected.id, {
-                                        companyId: c.company_id,
-                                        companyStatus: "rejected",
+                                      setConfirmState({
+                                        title: "Reject Company Partnership",
+                                        message: `Reject "${selected.name}"'s partnership request for "${c.company_name}"?`,
+                                        confirmText: "Reject",
+                                        variant: "danger",
+                                        onConfirm: () =>
+                                          updateAgent(selected.id, {
+                                            companyId: c.company_id,
+                                            companyStatus: "rejected",
+                                          }),
                                       })
                                     }
                                     className="pk-btn pk-btn-sm pk-btn-warning cursor-pointer"
@@ -696,7 +742,15 @@ export default function AdminAgentsPage() {
                         !selected.companies.every((c) => c.status === "approved")
                       }
                       title="Requires paid registration fee, approved KYC, and all companies approved"
-                      onClick={() => updateAgent(selected.id, { agentStatus: "approved" })}
+                      onClick={() =>
+                        setConfirmState({
+                          title: "Approve Agent Account",
+                          message: `Approve "${selected.name}" as a verified PolicyKart advisor?`,
+                          confirmText: "Approve Agent",
+                          variant: "primary",
+                          onConfirm: () => updateAgent(selected.id, { agentStatus: "approved" }),
+                        })
+                      }
                       className="pk-btn pk-btn-primary px-4 py-2 text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Approve Agent
@@ -704,7 +758,15 @@ export default function AdminAgentsPage() {
                     <button
                       type="button"
                       disabled={updating}
-                      onClick={() => updateAgent(selected.id, { agentStatus: "rejected" })}
+                      onClick={() =>
+                        setConfirmState({
+                          title: "Reject Agent Application",
+                          message: `Are you sure you want to reject "${selected.name}"'s advisor registration?`,
+                          confirmText: "Reject Agent",
+                          variant: "danger",
+                          onConfirm: () => updateAgent(selected.id, { agentStatus: "rejected" }),
+                        })
+                      }
                       className="pk-btn border border-[#fecaca] bg-[#fef2f2] text-[#991b1b] px-4 py-2 text-xs cursor-pointer"
                     >
                       Reject
