@@ -29,56 +29,70 @@ export async function GET(req) {
     ] = await Promise.all([
       query(
         `SELECT
-           COUNT(*)::int AS total,
-           COUNT(*) FILTER (WHERE agent_status = 'pending')::int AS pending
-         FROM users WHERE role = 'agent' AND deleted_at IS NULL ${dateFilter}`
+   count( CASE
+        WHEN agent_status = 'approved' THEN id
+        ELSE NULL
+        END) AS total,
+    count(CASE
+        WHEN agent_status = 'pending' THEN id
+        ELSE NULL
+        END) AS pending
+FROM users
+WHERE role = 'agent' AND agent_status in('approved', 'pending') AND deleted_at IS NULL ${dateFilter}`
       ),
       query(
-        `SELECT COUNT(*)::int AS total FROM users WHERE role = 'customer' AND deleted_at IS NULL ${dateFilter}`
+        `
+SELECT COUNT(*) AS total
+FROM users
+WHERE role = 'customer' AND deleted_at IS NULL ${dateFilter}`
+      ),
+      query(
+        `
+SELECT COUNT(
+       CASE WHEN status = 'approved' THEN id ELSE NULL END 
+       ) AS total,
+        COUNT(
+        CASE WHEN status = 'pending' THEN id ELSE NULL END
+        ) AS pending
+FROM applications
+WHERE status IN ('approved', 'pending')
+AND deleted_at IS NULL ${dateFilter}`
+      ),
+      query(
+        `SELECT COUNT ( CASE WHEN status = 'approved' THEN id ELSE NULL END ) AS total,
+    COUNT(CASE WHEN status IN ('submitted', 'under_review', 'pending') THEN id ELSE NULL END) AS open_cnt FROM claims ${dateFilter}`
+      ),
+      query(
+        `SELECT SUM(CASE WHEN payment_type = 'policy_premium' AND status = 'success' THEN amount ELSE NULL END) AS premium_collected,
+       SUM(CASE WHEN payment_type = 'registration_fee' AND status = 'success' THEN amount ELSE NULL END) AS reg_fees
+FROM payments; ${dateFilter}`
       ),
       query(
         `SELECT
-           COUNT(*)::int AS total,
-           COUNT(*) FILTER (WHERE status IN ('submitted', 'pending'))::int AS pending
-         FROM applications WHERE 1=1 ${dateFilter}`
+    SUM(platform_charge) AS platform_charges,
+    SUM(net_commission) AS agent_commissions
+    FROM v_application_commissions  ${dateFilter}`
       ),
+      query(`SELECT status, COUNT(*) AS cnt FROM applications WHERE deleted_at IS NULL GROUP BY status`),
       query(
-        `SELECT
-           COUNT(*)::int AS total,
-           COUNT(*) FILTER (WHERE status IN ('submitted', 'under_review', 'pending'))::int AS open_cnt
-         FROM claims WHERE 1=1 ${dateFilter}`
-      ),
-      query(
-        `SELECT
-           COALESCE(SUM(amount) FILTER (WHERE payment_type = 'policy_premium' AND status = 'success'), 0)::numeric AS premium_collected,
-           COALESCE(SUM(amount) FILTER (WHERE payment_type = 'registration_fee' AND status = 'success'), 0)::numeric AS reg_fees
-         FROM payments WHERE 1=1 ${dateFilter}`
-      ),
-      query(
-        `SELECT
-           COALESCE(SUM(platform_charge), 0)::numeric AS platform_charges,
-           COALESCE(SUM(net_commission), 0)::numeric AS agent_commissions
-         FROM v_application_commissions`
-      ),
-      query(`SELECT status, COUNT(*)::int AS cnt FROM applications WHERE deleted_at IS NULL GROUP BY status`),
-      query(
-        `SELECT u.id, u.name, u.email,
-                (SELECT COUNT(*)::int FROM agent_companies ac WHERE ac.agent_id = u.id AND ac.deleted_at IS NULL) AS companies_count,
-                (SELECT p.status FROM payments p WHERE p.payer_user_id = u.id AND p.payment_type = 'registration_fee' ORDER BY p.id DESC LIMIT 1) AS reg_fee_status
-         FROM users u
-         WHERE u.role = 'agent' AND u.agent_status = 'pending' AND u.deleted_at IS NULL
-         ORDER BY u.id DESC LIMIT 5`
+        `SELECT u.id, u.name, u.email, (SELECT count(*) FROM agent_companies ac WHERE ac.agent_id = u.id AND ac.deleted_at IS NULL) AS companies_count,
+    (SELECT p.status FROM payments p WHERE p.payer_user_id = u.id AND p.payment_type = 'registration_fee' ORDER BY p.id DESC LIMIT 1) AS reg_fee_status
+FROM users u
+WHERE u.role = 'agent' AND u.agent_status = 'pending' AND u.deleted_at IS NULL
+ORDER BY u.id DESC
+LIMIT 5`
       ),
       query(
         `SELECT u.id, u.name, u.agent_status, u.basic_details,
-                COUNT(a.id) FILTER (WHERE a.status = 'approved')::int AS policies_sold,
-                COALESCE(SUM(a.premium_amount) FILTER (WHERE a.status = 'approved'), 0)::numeric AS premium_collected
-         FROM users u
-         LEFT JOIN applications a ON a.agent_id = u.id
-         WHERE u.role = 'agent' AND u.agent_status = 'approved' AND u.deleted_at IS NULL
-         GROUP BY u.id
-         ORDER BY premium_collected DESC, u.id ASC
-         LIMIT 7`
+       COUNT(CASE WHEN a.status = 'approved' THEN a.id ELSE NULL END) AS policies_sold,
+       coalesce(SUM(CASE WHEN a.status = 'approved' THEN a.premium_amount ELSE NULL END),0) AS premium_collected
+FROM users u
+LEFT JOIN applications a
+ON a.agent_id = u.id
+WHERE u.role = 'agent' AND u.agent_status = 'approved' AND u.deleted_at IS NULL
+GROUP BY u.id
+ORDER BY premium_collected DESC, u.id ASC
+LIMIT 7`
       ),
     ]);
 

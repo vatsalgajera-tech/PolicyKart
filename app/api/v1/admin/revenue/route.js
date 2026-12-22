@@ -11,27 +11,26 @@ export async function GET() {
 
     const [commRes, regFeeRes] = await Promise.all([
       query(`
-        SELECT
-          v.application_id,
-          v.policy_number,
-          v.premium_amount,
-          v.commission_rate,
-          v.gross_commission,
-          v.platform_charge,
-          v.gst_amount,
-          v.tds_amount,
-          v.net_commission,
-          (v.premium_amount - v.gross_commission) AS company_payable,
-          v.approved_at,
-          v.commission_paid_at,
-          ag.name AS agent_name,
-          c.name AS company_name,
-          p.name AS policy_name
-        FROM v_application_commissions v
-        JOIN users ag ON ag.id = v.agent_id
-        JOIN policies p ON p.id = v.policy_id
-        JOIN companies c ON c.id = p.company_id
-        ORDER BY v.approved_at DESC NULLS LAST
+        SELECT v.application_id,
+       ag.name AS agent_name,
+       v.policy_number,
+       p.name as policy_name,
+       c.name as company_name,
+       v.premium_amount,
+       v.commission_rate,
+       v.gross_commission,
+       v.platform_charge,
+       v.gst_amount,
+       v.tds_amount,
+       v.net_commission,
+       v.approved_at,
+       v.commission_paid_at,
+       (v.premium_amount - v.gross_commission) AS company_payable
+FROM v_application_commissions v
+         JOIN users ag ON ag.id = v.agent_id
+         JOIN policies p ON p.id = v.policy_id
+         JOIN companies c ON p.company_id = c.id
+ORDER BY v.approved_at DESC NULLS LAST
       `),
       query(`
         SELECT

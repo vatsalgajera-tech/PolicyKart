@@ -27,42 +27,44 @@ export async function GET(req) {
       unopenedRes,
     ] = await Promise.all([
       query(
-        `SELECT COUNT(*)::int AS cnt FROM customer_insure_require
-         WHERE agent_user_id = $1 AND deleted_at IS NULL ${dateFilter}`,
+        `SELECT COUNT(*) AS cnt FROM customer_insure_require WHERE deleted_at IS NULL AND agent_user_id = $1 ${dateFilter}`,
         [agent.id]
       ),
       query(
         `SELECT
-           COUNT(*)::int AS total_apps,
-           COUNT(*) FILTER (WHERE status IN ('submitted', 'pending'))::int AS pending_apps,
-           COUNT(*) FILTER (WHERE status = 'approved')::int AS approved_apps,
-           COALESCE(SUM(premium_amount + COALESCE(tax_fee_amount, 0)) FILTER (WHERE status = 'approved'), 0)::numeric AS payments_received
-         FROM applications
+    COUNT(*) AS total_apps,
+    COUNT(CASE WHEN status='approved' THEN id ELSE NULL END) AS approved_apps,
+    COUNT(CASE WHEN status in ('pending', 'submitted') THEN id ELSE NULL END) AS pending_apps,
+    COALESCE(SUM(premium_amount + COALESCE(tax_fee_amount, 0)) FILTER (WHERE status = 'approved'), 0) AS payments_received
+FROM applications
          WHERE agent_id = $1 AND deleted_at IS NULL ${dateFilter}`,
         [agent.id]
       ),
       query(
-        `SELECT COUNT(*)::int AS cnt
-         FROM claims cl
-         JOIN applications a ON a.id = cl.application_id
-         WHERE a.agent_id = $1 AND a.deleted_at IS NULL`,
+        `Select count(*) as cnt
+from claims cl
+join applications a
+on a.id = cl.application_id
+where a.deleted_at IS NULL AND a.agent_id = $1`,
         [agent.id]
       ),
       query(
-        `SELECT COUNT(*)::int AS cnt FROM shared_links WHERE agent_id = $1 ${dateFilter}`,
+        `SELECT COUNT(*) AS cnt
+         FROM shared_links WHERE agent_id = $1 ${dateFilter}`,
         [agent.id]
       ),
       query(
-        `SELECT COALESCE(SUM(net_commission), 0)::numeric AS net_earnings
+        `SELECT SUM(net_commission) AS net_earnings
          FROM v_application_commissions
          WHERE agent_id = $1`,
         [agent.id]
       ),
       query(
-        `SELECT status, COUNT(*)::int AS cnt
-         FROM applications
-         WHERE agent_id = $1 AND deleted_at IS NULL
-         GROUP BY status`,
+        `
+select status, count(*) as cnt
+from applications
+where agent_id = $1 and deleted_at is null
+group by status`,
         [agent.id]
       ),
       query(
