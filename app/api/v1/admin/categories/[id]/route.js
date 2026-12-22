@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { updateCategorySchema } from "@/lib/validators/catalog";
+import { positiveIdSchema } from "@/lib/validators/customer";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function PATCH(req, context) {
   try {
@@ -9,7 +12,17 @@ export async function PATCH(req, context) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
-    const body = await req.json();
+    const parsedId = parseWithSchema(positiveIdSchema, id);
+    if (!parsedId.success) {
+      return NextResponse.json({ message: parsedId.message }, { status: 400 });
+    }
+    const categoryId = parsedId.data;
+
+    const parsedBody = parseWithSchema(updateCategorySchema, await req.json());
+    if (!parsedBody.success) {
+      return NextResponse.json({ message: parsedBody.message }, { status: 400 });
+    }
+    const body = parsedBody.data;
 
     const fields = [];
     const values = [];
@@ -17,23 +30,19 @@ export async function PATCH(req, context) {
 
     if (body.name !== undefined) {
       fields.push(`name = $${idx++}`);
-      values.push(String(body.name).trim());
+      values.push(body.name);
     }
     if (body.description !== undefined) {
       fields.push(`description = $${idx++}`);
-      values.push(body.description ? String(body.description).trim() : null);
+      values.push(body.description || null);
     }
     if (body.is_active !== undefined) {
       fields.push(`is_active = $${idx++}`);
-      values.push(Boolean(body.is_active));
-    }
-
-    if (fields.length === 0) {
-      return NextResponse.json({ message: "No fields to update" }, { status: 400 });
+      values.push(body.is_active);
     }
 
     fields.push(`updated_by = $${idx++}`, `updated_at = NOW()`);
-    values.push(admin.id, id);
+    values.push(admin.id, categoryId);
 
     await query(
       `UPDATE categories SET ${fields.join(", ")} WHERE id = $${idx} AND deleted_at IS NULL`,
@@ -43,7 +52,7 @@ export async function PATCH(req, context) {
     if (body.is_active === false) {
       await query(
         `UPDATE policies SET status = 'disabled', updated_by = $1, updated_at = NOW() WHERE category_id = $2`,
-        [admin.id, id]
+        [admin.id, categoryId]
       );
     } else if (body.is_active === true) {
       await query(
@@ -51,7 +60,7 @@ export async function PATCH(req, context) {
          SET status = 'active', updated_by = $1, updated_at = NOW()
          FROM companies c
          WHERE p.company_id = c.id AND p.category_id = $2 AND c.is_active = true`,
-        [admin.id, id]
+        [admin.id, categoryId]
       );
     }
 
@@ -69,10 +78,15 @@ export async function DELETE(_req, context) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
+    const parsedId = parseWithSchema(positiveIdSchema, id);
+    if (!parsedId.success) {
+      return NextResponse.json({ message: parsedId.message }, { status: 400 });
+    }
+    const categoryId = parsedId.data;
 
     const countRes = await query(
       `SELECT COUNT(*)::int AS cnt FROM policies WHERE category_id = $1 AND deleted_at IS NULL`,
-      [id]
+      [categoryId]
     );
     if (countRes.rows[0]?.cnt > 0) {
       return NextResponse.json(
@@ -81,7 +95,7 @@ export async function DELETE(_req, context) {
       );
     }
 
-    await query(`DELETE FROM categories WHERE id = $1`, [id]);
+    await query(`DELETE FROM categories WHERE id = $1`, [categoryId]);
 
     return NextResponse.json({ ok: true });
   } catch (err) {

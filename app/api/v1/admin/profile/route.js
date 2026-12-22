@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { changePasswordSchema } from "@/lib/validators/auth";
+import { updateSettingsSchema } from "@/lib/validators/catalog";
+import { updateProfileSchema } from "@/lib/validators/customer";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -39,7 +43,11 @@ export async function PATCH(req) {
     const body = await req.json();
 
     if (body.action === "update_settings") {
-      const { platform_charge_rate, gst_rate, tds_rate, registration_fee } = body;
+      const parsedSettings = parseWithSchema(updateSettingsSchema, body);
+      if (!parsedSettings.success) {
+        return NextResponse.json({ message: parsedSettings.message }, { status: 400 });
+      }
+      const { platform_charge_rate, gst_rate, tds_rate, registration_fee } = parsedSettings.data;
       const existing = await query(`SELECT id FROM settings ORDER BY id DESC LIMIT 1`);
       if (existing.rows[0]) {
         await query(
@@ -47,36 +55,24 @@ export async function PATCH(req) {
            SET platform_charge_rate = $1, gst_rate = $2, tds_rate = $3, registration_fee = $4,
                updated_at = NOW(), updated_by = $5
            WHERE id = $6`,
-          [
-            Number(platform_charge_rate ?? 5),
-            Number(gst_rate ?? 18),
-            Number(tds_rate ?? 5),
-            Number(registration_fee ?? 1500),
-            admin.id,
-            existing.rows[0].id,
-          ]
+          [platform_charge_rate, gst_rate, tds_rate, registration_fee, admin.id, existing.rows[0].id]
         );
       } else {
         await query(
           `INSERT INTO settings (platform_charge_rate, gst_rate, tds_rate, registration_fee, created_by, updated_by)
            VALUES ($1, $2, $3, $4, $5, $5)`,
-          [
-            Number(platform_charge_rate ?? 5),
-            Number(gst_rate ?? 18),
-            Number(tds_rate ?? 5),
-            Number(registration_fee ?? 1500),
-            admin.id,
-          ]
+          [platform_charge_rate, gst_rate, tds_rate, registration_fee, admin.id]
         );
       }
       return NextResponse.json({ message: "Platform settings updated." });
     }
 
     if (body.action === "change_password") {
-      const { currentPassword, newPassword } = body;
-      if (!currentPassword || !newPassword) {
-        return NextResponse.json({ message: "All password fields are required." }, { status: 400 });
+      const parsedPw = parseWithSchema(changePasswordSchema, body);
+      if (!parsedPw.success) {
+        return NextResponse.json({ message: parsedPw.message }, { status: 400 });
       }
+      const { currentPassword, newPassword } = parsedPw.data;
       const res = await query(`SELECT password_hash FROM users WHERE id = $1 LIMIT 1`, [admin.id]);
       const valid = res.rows[0]?.password_hash && (await bcrypt.compare(currentPassword, res.rows[0].password_hash));
       if (!valid) {
@@ -90,16 +86,17 @@ export async function PATCH(req) {
       return NextResponse.json({ message: "Password updated successfully." });
     }
 
-    const { name, mobile, email } = body;
-    if (!name || !email) {
-      return NextResponse.json({ message: "Name and email are required." }, { status: 400 });
+    const parsedProfile = parseWithSchema(updateProfileSchema, body);
+    if (!parsedProfile.success) {
+      return NextResponse.json({ message: parsedProfile.message }, { status: 400 });
     }
+    const { name, mobile, email } = parsedProfile.data;
 
     await query(
       `UPDATE users
        SET name = $1, mobile = $2, email = $3, updated_at = NOW(), updated_by = $4
        WHERE id = $4`,
-      [String(name).trim(), mobile ? String(mobile).trim() : null, String(email).trim().toLowerCase(), admin.id]
+      [name, mobile || null, email, admin.id]
     );
 
     return NextResponse.json({ message: "Profile updated successfully." });

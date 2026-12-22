@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
-import { saveCustomerSchema } from "@/lib/validators/customer";
+import { positiveIdSchema, saveCustomerSchema } from "@/lib/validators/customer";
 import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
@@ -186,8 +186,8 @@ export async function DELETE(req) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { searchParams } = new URL(req.url);
-    const customerId = searchParams.get("customerId");
-    if (!customerId) {
+    const parsedId = parseWithSchema(positiveIdSchema, searchParams.get("customerId"));
+    if (!parsedId.success) {
       return NextResponse.json({ message: "customerId is required" }, { status: 400 });
     }
 
@@ -195,7 +195,7 @@ export async function DELETE(req) {
       `UPDATE customer_insure_require
        SET deleted_at = NOW(), deleted_by = $1
        WHERE agent_user_id = $1 AND customer_user_id = $2`,
-      [agent.id, Number(customerId)]
+      [agent.id, parsedId.data]
     );
 
     return NextResponse.json({ ok: true });

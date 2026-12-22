@@ -3,6 +3,9 @@ import bcrypt from "bcryptjs";
 import { query, withTransaction } from "@/lib/db";
 import { logEvent } from "@/lib/tracking";
 import { setAuthCookie, signToken } from "@/lib/auth";
+import { linkSetPasswordSchema, linkSignInSchema } from "@/lib/validators/auth";
+import { saveProposalDraftSchema } from "@/lib/validators/application";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET(_req, { params }) {
   try {
@@ -129,10 +132,11 @@ export async function POST(req, { params }) {
 
     // Action 1: Set password for new customer and sign in (allowed right after Step 2 saves draft)
     if (action === "set_password") {
-      const pw = String(body.password || "").trim();
-      if (pw.length < 6) {
-        return NextResponse.json({ message: "Password must be at least 6 characters." }, { status: 400 });
+      const parsedPw = parseWithSchema(linkSetPasswordSchema, body);
+      if (!parsedPw.success) {
+        return NextResponse.json({ message: parsedPw.message }, { status: 400 });
       }
+      const pw = parsedPw.data.password;
       const hash = await bcrypt.hash(pw, 10);
       await query(
         `UPDATE users SET password_hash = $1, updated_at = NOW(), updated_by = $2 WHERE id = $2`,
@@ -145,7 +149,11 @@ export async function POST(req, { params }) {
 
     // Action 2: Sign in existing customer (allowed right after Step 2 saves draft)
     if (action === "sign_in") {
-      const pw = String(body.password || "").trim();
+      const parsedLogin = parseWithSchema(linkSignInSchema, body);
+      if (!parsedLogin.success) {
+        return NextResponse.json({ message: parsedLogin.message }, { status: 400 });
+      }
+      const pw = parsedLogin.data.password;
       if (!link.password_hash) {
         return NextResponse.json({ message: "No password set yet. Please create a password." }, { status: 400 });
       }
@@ -163,20 +171,11 @@ export async function POST(req, { params }) {
     }
 
     // Action 3: Save Proposal as Draft (from Step 2)
-    const policyIds = Array.isArray(body.policyIds)
-      ? body.policyIds.map(Number).filter(Boolean)
-      : [];
-    const formData = body.formData && typeof body.formData === "object" ? body.formData : {};
-    const documents = Array.isArray(body.documents) ? body.documents : [];
-    const paymentFrequency = ["monthly", "quarterly", "half-yearly", "yearly", "single"].includes(
-      body.paymentFrequency
-    )
-      ? body.paymentFrequency
-      : "yearly";
-
-    if (policyIds.length === 0) {
-      return NextResponse.json({ message: "Please select at least one policy." }, { status: 400 });
+    const parsedDraft = parseWithSchema(saveProposalDraftSchema, body);
+    if (!parsedDraft.success) {
+      return NextResponse.json({ message: parsedDraft.message }, { status: 400 });
     }
+    const { policyIds, formData, documents, paymentFrequency } = parsedDraft.data;
 
     const validPolRes = await query(
       `SELECT p.id, p.coverage, p.premium, p.term_months, p.product_details

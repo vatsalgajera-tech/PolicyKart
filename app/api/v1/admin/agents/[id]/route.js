@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { adminAgentUpdateSchema } from "@/lib/validators/catalog";
+import { positiveIdSchema } from "@/lib/validators/customer";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function PATCH(req, context) {
   try {
@@ -9,7 +12,17 @@ export async function PATCH(req, context) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
-    const body = await req.json();
+    const parsedId = parseWithSchema(positiveIdSchema, id);
+    if (!parsedId.success) {
+      return NextResponse.json({ message: parsedId.message }, { status: 400 });
+    }
+    const agentId = parsedId.data;
+
+    const parsedBody = parseWithSchema(adminAgentUpdateSchema, await req.json());
+    if (!parsedBody.success) {
+      return NextResponse.json({ message: parsedBody.message }, { status: 400 });
+    }
+    const body = parsedBody.data;
 
     // 1. KYC document approval / rejection
     if (body.kycStatus) {
@@ -17,7 +30,7 @@ export async function PATCH(req, context) {
         `UPDATE documents
          SET status = $1, updated_by = $2, updated_at = NOW()
          WHERE owner_user_id = $3 AND document_type = 'kyc_license'`,
-        [body.kycStatus, admin.id, id]
+        [body.kycStatus, admin.id, agentId]
       );
 
       if (body.kycStatus === "rejected") {
@@ -28,18 +41,18 @@ export async function PATCH(req, context) {
                updated_by = $1,
                updated_at = NOW()
            WHERE id = $2 AND role = 'agent'`,
-          [admin.id, id]
+          [admin.id, agentId]
         );
       }
     }
 
     // 1.5. Registration fee payment verification / rejection
-    if (body.paymentStatus && ["success", "failed"].includes(body.paymentStatus)) {
+    if (body.paymentStatus) {
       const existingFee = await query(
         `SELECT id FROM payments
          WHERE payer_user_id = $1 AND payment_type = 'registration_fee'
          ORDER BY id DESC LIMIT 1`,
-        [id]
+        [agentId]
       );
 
       if (existingFee.rows[0]) {
@@ -53,7 +66,7 @@ export async function PATCH(req, context) {
                updated_by = $3,
                updated_at = NOW()
            WHERE id = $4`,
-          [body.paymentStatus, `TXN_ADMIN_VERIFIED_${id}_${Date.now()}`, admin.id, existingFee.rows[0].id]
+          [body.paymentStatus, `TXN_ADMIN_VERIFIED_${agentId}_${Date.now()}`, admin.id, existingFee.rows[0].id]
         );
       } else {
         const settingRes = await query(
@@ -65,11 +78,11 @@ export async function PATCH(req, context) {
              (payer_user_id, application_id, payment_type, amount, status, gateway_order_id, gateway_txn_id, created_by, updated_by)
            VALUES ($1, NULL, 'registration_fee', $2, $3, $4, $5, $6, $6)`,
           [
-            id,
+            agentId,
             regFee,
             body.paymentStatus,
-            `ORD-REG-${id}-${Date.now()}`,
-            body.paymentStatus === "success" ? `TXN_ADMIN_VERIFIED_${id}_${Date.now()}` : null,
+            `ORD-REG-${agentId}-${Date.now()}`,
+            body.paymentStatus === "success" ? `TXN_ADMIN_VERIFIED_${agentId}_${Date.now()}` : null,
             admin.id,
           ]
         );
@@ -83,7 +96,7 @@ export async function PATCH(req, context) {
                updated_by = $1,
                updated_at = NOW()
            WHERE id = $2 AND role = 'agent'`,
-          [admin.id, id]
+          [admin.id, agentId]
         );
       }
     }
@@ -94,7 +107,7 @@ export async function PATCH(req, context) {
         `UPDATE agent_companies
          SET status = $1, updated_by = $2, updated_at = NOW()
          WHERE agent_id = $3 AND company_id = $4`,
-        [body.companyStatus, admin.id, id, body.companyId]
+        [body.companyStatus, admin.id, agentId, body.companyId]
       );
 
       if (body.companyStatus === "rejected") {
@@ -105,7 +118,7 @@ export async function PATCH(req, context) {
                updated_by = $1,
                updated_at = NOW()
            WHERE id = $2 AND role = 'agent'`,
-          [admin.id, id]
+          [admin.id, agentId]
         );
       }
     }
@@ -118,18 +131,18 @@ export async function PATCH(req, context) {
             `SELECT status FROM payments
              WHERE payer_user_id = $1 AND payment_type = 'registration_fee'
              ORDER BY id DESC LIMIT 1`,
-            [id]
+            [agentId]
           ),
           query(
             `SELECT status FROM documents
              WHERE owner_user_id = $1 AND document_type = 'kyc_license'
              ORDER BY id DESC LIMIT 1`,
-            [id]
+            [agentId]
           ),
           query(
             `SELECT status FROM agent_companies
              WHERE agent_id = $1 AND deleted_at IS NULL`,
-            [id]
+            [agentId]
           ),
         ]);
 
@@ -154,7 +167,7 @@ export async function PATCH(req, context) {
         `UPDATE users
          SET agent_status = $1, status_reason = $2, updated_by = $3, updated_at = NOW()
          WHERE id = $4 AND role = 'agent'`,
-        [body.agentStatus, body.reason || null, admin.id, id]
+        [body.agentStatus, body.reason || null, admin.id, agentId]
       );
     }
 
@@ -172,6 +185,11 @@ export async function DELETE(_req, context) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
+    const parsedId = parseWithSchema(positiveIdSchema, id);
+    if (!parsedId.success) {
+      return NextResponse.json({ message: parsedId.message }, { status: 400 });
+    }
+    const agentId = parsedId.data;
 
     await withTransaction(async (client) => {
       const refRes = await client.query(
@@ -183,26 +201,26 @@ export async function DELETE(_req, context) {
            OR EXISTS (SELECT 1 FROM queries WHERE sender_user_id = $1)
            OR EXISTS (SELECT 1 FROM tracking_history WHERE user_id = $1)
          ) AS has_refs`,
-        [id]
+        [agentId]
       );
 
       if (refRes.rows[0]?.has_refs) {
         await client.query(
           `UPDATE agent_companies SET deleted_at = NOW(), deleted_by = $1 WHERE agent_id = $2 AND deleted_at IS NULL`,
-          [admin.id, id]
+          [admin.id, agentId]
         );
         await client.query(
           `UPDATE customer_insure_require SET deleted_at = NOW(), deleted_by = $1 WHERE agent_user_id = $2 AND deleted_at IS NULL`,
-          [admin.id, id]
+          [admin.id, agentId]
         );
         await client.query(
           `UPDATE users SET deleted_at = NOW(), deleted_by = $1, updated_at = NOW() WHERE id = $2 AND role = 'agent'`,
-          [admin.id, id]
+          [admin.id, agentId]
         );
       } else {
-        await client.query(`DELETE FROM agent_companies WHERE agent_id = $1`, [id]);
-        await client.query(`DELETE FROM customer_insure_require WHERE agent_user_id = $1`, [id]);
-        await client.query(`DELETE FROM users WHERE id = $1 AND role = 'agent'`, [id]);
+        await client.query(`DELETE FROM agent_companies WHERE agent_id = $1`, [agentId]);
+        await client.query(`DELETE FROM customer_insure_require WHERE agent_user_id = $1`, [agentId]);
+        await client.query(`DELETE FROM users WHERE id = $1 AND role = 'agent'`, [agentId]);
       }
     });
 

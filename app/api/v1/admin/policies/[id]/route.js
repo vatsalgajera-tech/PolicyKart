@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { updatePolicySchema } from "@/lib/validators/catalog";
+import { positiveIdSchema } from "@/lib/validators/customer";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function PATCH(req, context) {
   try {
@@ -9,7 +12,17 @@ export async function PATCH(req, context) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
-    const b = await req.json();
+    const parsedId = parseWithSchema(positiveIdSchema, id);
+    if (!parsedId.success) {
+      return NextResponse.json({ message: parsedId.message }, { status: 400 });
+    }
+    const policyId = parsedId.data;
+
+    const parsedBody = parseWithSchema(updatePolicySchema, await req.json());
+    if (!parsedBody.success) {
+      return NextResponse.json({ message: parsedBody.message }, { status: 400 });
+    }
+    const b = parsedBody.data;
 
     if (b.status !== undefined && Object.keys(b).length === 1) {
       if (b.status === "active") {
@@ -19,7 +32,7 @@ export async function PATCH(req, context) {
            JOIN companies c ON c.id = p.company_id
            JOIN categories cat ON cat.id = p.category_id
            WHERE p.id = $1 LIMIT 1`,
-          [id]
+          [policyId]
         );
         if (!compRes.rows[0]?.company_active) {
           return NextResponse.json(
@@ -36,7 +49,7 @@ export async function PATCH(req, context) {
       }
       await query(
         `UPDATE policies SET status = $1, updated_by = $2, updated_at = NOW() WHERE id = $3`,
-        [b.status, admin.id, id]
+        [b.status, admin.id, policyId]
       );
       return NextResponse.json({ ok: true });
     }
@@ -50,22 +63,22 @@ export async function PATCH(req, context) {
            updated_by = $15, updated_at = NOW()
        WHERE id = $16`,
       [
-        Number(b.company_id),
-        Number(b.category_id),
-        String(b.uin).trim(),
-        String(b.name).trim(),
-        Number(b.coverage ?? 0),
-        Number(b.premium ?? 0),
-        Number(b.term_months ?? 12),
-        Number(b.free_look_days ?? 15),
-        b.benefits || "",
-        b.exclusions || "",
-        b.terms || "",
-        Number(b.commission_rate ?? 0),
-        JSON.stringify(b.eligibility_rules || {}),
-        JSON.stringify(b.product_details || {}),
+        b.company_id,
+        b.category_id,
+        b.uin,
+        b.name,
+        b.coverage,
+        b.premium,
+        b.term_months,
+        b.free_look_days,
+        b.benefits,
+        b.exclusions,
+        b.terms,
+        b.commission_rate,
+        JSON.stringify(b.eligibility_rules),
+        JSON.stringify(b.product_details),
         admin.id,
-        id,
+        policyId,
       ]
     );
 

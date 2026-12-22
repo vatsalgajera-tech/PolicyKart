@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { updateCompanySchema } from "@/lib/validators/catalog";
+import { positiveIdSchema } from "@/lib/validators/customer";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET(_req, context) {
   try {
@@ -54,7 +57,17 @@ export async function PATCH(req, context) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
-    const body = await req.json();
+    const parsedId = parseWithSchema(positiveIdSchema, id);
+    if (!parsedId.success) {
+      return NextResponse.json({ message: parsedId.message }, { status: 400 });
+    }
+    const companyId = parsedId.data;
+
+    const parsedBody = parseWithSchema(updateCompanySchema, await req.json());
+    if (!parsedBody.success) {
+      return NextResponse.json({ message: parsedBody.message }, { status: 400 });
+    }
+    const body = parsedBody.data;
 
     const fields = [];
     const values = [];
@@ -62,19 +75,19 @@ export async function PATCH(req, context) {
 
     if (body.name !== undefined) {
       fields.push(`name = $${idx++}`);
-      values.push(String(body.name).trim());
+      values.push(body.name);
     }
     if (body.short_code !== undefined) {
       fields.push(`short_code = $${idx++}`);
-      values.push(body.short_code ? String(body.short_code).trim() : null);
+      values.push(body.short_code || null);
     }
     if (body.irdai_reg_no !== undefined) {
       fields.push(`irdai_reg_no = $${idx++}`);
-      values.push(String(body.irdai_reg_no).trim());
+      values.push(body.irdai_reg_no);
     }
     if (body.insurance_types !== undefined) {
       fields.push(`insurance_types = $${idx++}`);
-      values.push(JSON.stringify(Array.isArray(body.insurance_types) ? body.insurance_types : []));
+      values.push(JSON.stringify(body.insurance_types));
     }
     if (body.contact !== undefined) {
       fields.push(`contact = $${idx++}`);
@@ -93,19 +106,15 @@ export async function PATCH(req, context) {
     }
     if (body.is_active !== undefined) {
       fields.push(`is_active = $${idx++}`);
-      values.push(Boolean(body.is_active));
+      values.push(body.is_active);
     }
     if (body.deactivation_reason !== undefined) {
       fields.push(`deactivation_reason = $${idx++}`);
       values.push(body.deactivation_reason || null);
     }
 
-    if (fields.length === 0) {
-      return NextResponse.json({ message: "No fields to update" }, { status: 400 });
-    }
-
     fields.push(`updated_by = $${idx++}`, `updated_at = NOW()`);
-    values.push(admin.id, id);
+    values.push(admin.id, companyId);
 
     await query(
       `UPDATE companies SET ${fields.join(", ")} WHERE id = $${idx} AND deleted_at IS NULL`,
@@ -115,12 +124,12 @@ export async function PATCH(req, context) {
     if (body.is_active === false) {
       await query(
         `UPDATE policies SET status = 'disabled', updated_by = $1, updated_at = NOW() WHERE company_id = $2`,
-        [admin.id, id]
+        [admin.id, companyId]
       );
     } else if (body.is_active === true) {
       await query(
         `UPDATE policies SET status = 'active', updated_by = $1, updated_at = NOW() WHERE company_id = $2`,
-        [admin.id, id]
+        [admin.id, companyId]
       );
     }
 
@@ -138,6 +147,11 @@ export async function DELETE(_req, context) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { id } = await context.params;
+    const parsedId = parseWithSchema(positiveIdSchema, id);
+    if (!parsedId.success) {
+      return NextResponse.json({ message: parsedId.message }, { status: 400 });
+    }
+    const companyId = parsedId.data;
 
     await withTransaction(async (client) => {
       const refRes = await client.query(
@@ -152,26 +166,26 @@ export async function DELETE(_req, context) {
              WHERE p.company_id = $1
            )
          ) AS has_refs`,
-        [id]
+        [companyId]
       );
 
       if (refRes.rows[0]?.has_refs) {
         await client.query(
           `UPDATE agent_companies SET deleted_at = NOW(), deleted_by = $1 WHERE company_id = $2 AND deleted_at IS NULL`,
-          [admin.id, id]
+          [admin.id, companyId]
         );
         await client.query(
           `UPDATE policies SET status = 'disabled', deleted_at = NOW(), deleted_by = $1 WHERE company_id = $2 AND deleted_at IS NULL`,
-          [admin.id, id]
+          [admin.id, companyId]
         );
         await client.query(
           `UPDATE companies SET is_active = false, deleted_at = NOW(), deleted_by = $1 WHERE id = $2`,
-          [admin.id, id]
+          [admin.id, companyId]
         );
       } else {
-        await client.query(`DELETE FROM agent_companies WHERE company_id = $1`, [id]);
-        await client.query(`DELETE FROM policies WHERE company_id = $1`, [id]);
-        await client.query(`DELETE FROM companies WHERE id = $1`, [id]);
+        await client.query(`DELETE FROM agent_companies WHERE company_id = $1`, [companyId]);
+        await client.query(`DELETE FROM policies WHERE company_id = $1`, [companyId]);
+        await client.query(`DELETE FROM companies WHERE id = $1`, [companyId]);
       }
     });
 

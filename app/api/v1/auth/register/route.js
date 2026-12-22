@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { withTransaction } from "@/lib/db";
+import { agentRegisterSchema } from "@/lib/validators/auth";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function POST(req) {
   try {
     const formData = await req.formData();
-    const name = String(formData.get("name") || "").trim();
-    const email = String(formData.get("email") || "").trim().toLowerCase();
-    const mobile = String(formData.get("mobile") || "").trim();
-    const licenseNo = String(formData.get("licenseNo") || "").trim();
-    const agencyName = String(formData.get("agencyName") || "").trim();
-    const address = String(formData.get("address") || "").trim();
-    const password = String(formData.get("password") || "");
     const kycFile = formData.get("kycFile");
     const companiesRaw = String(formData.get("companies") || "[]");
 
@@ -22,9 +17,21 @@ export async function POST(req) {
       companies = [];
     }
 
-    if (!name || !email || !mobile || !licenseNo || !address || !password) {
-      return NextResponse.json({ message: "All required fields must be filled." }, { status: 400 });
+    const parsed = parseWithSchema(agentRegisterSchema, {
+      name: formData.get("name") || "",
+      email: formData.get("email") || "",
+      mobile: formData.get("mobile") || "",
+      licenseNo: formData.get("licenseNo") || "",
+      agencyName: formData.get("agencyName") || "",
+      address: formData.get("address") || "",
+      password: formData.get("password") || "",
+      companies,
+    });
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { name, email, mobile, licenseNo, agencyName, address, password, companies: validCompanies } =
+      parsed.data;
 
     const passwordHash = await bcrypt.hash(password, 10);
     const hasFileObj = kycFile && typeof kycFile === "object" && typeof kycFile.arrayBuffer === "function";
@@ -62,7 +69,7 @@ export async function POST(req) {
       );
       const agent = userRes.rows[0];
 
-      for (const item of companies) {
+      for (const item of validCompanies) {
         if (!item?.companyId) continue;
         await client.query(
           `INSERT INTO agent_companies (agent_id, company_id, agent_code, status, created_by, updated_by)

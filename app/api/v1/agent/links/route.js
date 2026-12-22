@@ -3,7 +3,7 @@ import { nanoid } from "nanoid";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
-import { createShareLinkSchema } from "@/lib/validators/catalog";
+import { createShareLinkSchema, updateShareLinkSchema } from "@/lib/validators/catalog";
 import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
@@ -181,10 +181,11 @@ export async function PATCH(req) {
     if (!agent) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
-    const { linkId, action = "revoke", days = 7 } = await req.json();
-    if (!linkId) {
-      return NextResponse.json({ message: "linkId is required" }, { status: 400 });
+    const parsed = parseWithSchema(updateShareLinkSchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { linkId, action, days } = parsed.data;
 
     let updated;
     if (action === "restore") {

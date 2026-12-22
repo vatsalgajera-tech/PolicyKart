@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { changePasswordSchema } from "@/lib/validators/auth";
+import { updateProfileSchema } from "@/lib/validators/customer";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
     try {
@@ -73,10 +76,11 @@ export async function PATCH(req) {
         }
 
         if (body.action === "change_password") {
-            const { currentPassword, newPassword } = body;
-            if (!currentPassword || !newPassword) {
-                return NextResponse.json({ message: "All password fields are required." }, { status: 400 });
+            const parsedPw = parseWithSchema(changePasswordSchema, body);
+            if (!parsedPw.success) {
+                return NextResponse.json({ message: parsedPw.message }, { status: 400 });
             }
+            const { currentPassword, newPassword } = parsedPw.data;
             const res = await query(`SELECT password_hash FROM users WHERE id = $1 LIMIT 1`, [customer.id]);
             const valid = res.rows[0]?.password_hash && (await bcrypt.compare(currentPassword, res.rows[0].password_hash));
             if (!valid) {
@@ -90,16 +94,17 @@ export async function PATCH(req) {
             return NextResponse.json({ message: "Password updated successfully." });
         }
 
-        const { name, mobile, email } = body;
-        if (!name || !email) {
-            return NextResponse.json({ message: "Name and email are required." }, { status: 400 });
+        const parsedProfile = parseWithSchema(updateProfileSchema, body);
+        if (!parsedProfile.success) {
+            return NextResponse.json({ message: parsedProfile.message }, { status: 400 });
         }
+        const { name, mobile, email } = parsedProfile.data;
 
         await query(
             `UPDATE users
        SET name = $1, mobile = $2, email = $3, updated_at = NOW(), updated_by = $4
        WHERE id = $4`,
-            [String(name).trim(), mobile ? String(mobile).trim() : null, String(email).trim().toLowerCase(), customer.id]
+            [name, mobile || null, email, customer.id]
         );
 
         return NextResponse.json({ message: "Profile updated successfully." });

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "@/lib/db";
+import { companyRegisterSchema } from "@/lib/validators/auth";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -36,30 +38,36 @@ export async function POST(req) {
       insuranceTypes = [];
     }
 
-    if (!legalName || !shortCode || !irdaiRegNo || !email || !mobile || !password) {
-      return NextResponse.json({ message: "Please fill all required fields." }, { status: 400 });
+    const parsed = parseWithSchema(companyRegisterSchema, {
+      legalName,
+      name,
+      shortCode,
+      irdaiRegNo,
+      cin,
+      pan,
+      gst,
+      email,
+      mobile,
+      password,
+      insuranceTypes,
+    });
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
-    if (cin && cin.length !== 21) {
-      return NextResponse.json({ message: "CIN must be exactly 21 characters." }, { status: 400 });
-    }
-    if (pan && pan.length !== 10) {
-      return NextResponse.json({ message: "PAN must be exactly 10 characters." }, { status: 400 });
-    }
-    if (gst && gst.length !== 15) {
-      return NextResponse.json({ message: "GSTIN must be exactly 15 characters." }, { status: 400 });
-    }
+    const v = parsed.data;
+    const finalName = v.name || v.legalName;
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(v.password, 10);
 
     const contact = {
-      email,
-      phone: mobile,
+      email: v.email,
+      phone: v.mobile,
       tollFree: String(fd.get("tollFree") || "").trim(),
       website: String(fd.get("website") || "").trim(),
     };
 
     const details = {
-      legalName,
+      legalName: v.legalName,
       description: String(fd.get("description") || "").trim(),
       passwordHash,
       sigName: String(fd.get("sigName") || "").trim(),
@@ -70,9 +78,9 @@ export async function POST(req) {
       city: String(fd.get("city") || "").trim(),
       regState: String(fd.get("regState") || "").trim(),
       regPin: String(fd.get("regPin") || "").trim(),
-      cin,
-      pan,
-      gst,
+      cin: v.cin,
+      pan: v.pan,
+      gst: v.gst,
       incorpDate: String(fd.get("incorpDate") || "").trim(),
       documents: {
         irdaiCert: fd.get("irdaiCert")?.name || "IRDAI_Certificate.pdf",
@@ -89,10 +97,10 @@ export async function POST(req) {
       ) VALUES ($1,$2,$3,$4,'pending',false,$5,$6)
       RETURNING id, name, verification_status`,
       [
-        name,
-        shortCode,
-        irdaiRegNo,
-        JSON.stringify(insuranceTypes),
+        finalName,
+        v.shortCode,
+        v.irdaiRegNo,
+        JSON.stringify(v.insuranceTypes),
         JSON.stringify(contact),
         JSON.stringify(details),
       ]

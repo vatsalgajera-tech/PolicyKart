@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { agentCompanyRequestSchema } from "@/lib/validators/catalog";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -81,14 +83,11 @@ export async function POST(req) {
         { status: 403 }
       );
     }
-    const { company_id, agent_code } = await req.json();
-
-    if (!company_id || !agent_code || !String(agent_code).trim()) {
-      return NextResponse.json(
-        { message: "Company and Agent Code are required." },
-        { status: 400 }
-      );
+    const parsed = parseWithSchema(agentCompanyRequestSchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { company_id, agent_code } = parsed.data;
 
     await query(
       `INSERT INTO agent_companies (agent_id, company_id, agent_code, status, created_by, updated_by)
@@ -99,7 +98,7 @@ export async function POST(req) {
          reject_reason = NULL,
          updated_by = $1,
          updated_at = NOW()`,
-      [agent.id, Number(company_id), String(agent_code).trim()]
+      [agent.id, company_id, agent_code]
     );
 
     return NextResponse.json({ ok: true }, { status: 201 });

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import { companyRequestDecisionSchema } from "@/lib/validators/catalog";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -54,13 +56,11 @@ export async function PATCH(req) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { agentId, companyId, status, rejectReason } = await req.json();
-    if (!agentId || !companyId || !["approved", "rejected"].includes(status)) {
-      return NextResponse.json(
-        { message: "agentId, companyId, and valid status (approved/rejected) are required." },
-        { status: 400 }
-      );
+    const parsed = parseWithSchema(companyRequestDecisionSchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { agentId, companyId, status, rejectReason } = parsed.data;
 
     const reason = status === "rejected" ? String(rejectReason || "").trim() || "Rejected by admin." : null;
 

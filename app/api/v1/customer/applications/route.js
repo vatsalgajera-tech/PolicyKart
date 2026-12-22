@@ -7,6 +7,7 @@ import {
   customerApplicationPaySchema,
   customerApplicationReplySchema,
 } from "@/lib/validators/application";
+import { positiveIdSchema } from "@/lib/validators/customer";
 import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
@@ -266,10 +267,11 @@ export async function DELETE(req) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const { searchParams } = new URL(req.url);
-    const applicationId = Number(searchParams.get("applicationId"));
-    if (!applicationId) {
+    const parsedId = parseWithSchema(positiveIdSchema, searchParams.get("applicationId"));
+    if (!parsedId.success) {
       return NextResponse.json({ message: "applicationId is required." }, { status: 400 });
     }
+    const applicationId = parsedId.data;
 
     const removed = await withTransaction(async (client) => {
       const res = await client.query(
