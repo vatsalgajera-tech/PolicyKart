@@ -50,7 +50,7 @@ where a.deleted_at IS NULL AND a.agent_id = $1`,
       ),
       query(
         `SELECT COUNT(*) AS cnt
-         FROM shared_links WHERE agent_id = $1 ${dateFilter}`,
+         FROM shared_links WHERE agent_id = $1 AND deleted_at IS NULL ${dateFilter}`,
         [agent.id]
       ),
       query(
@@ -81,8 +81,8 @@ group by status`,
       query(
         `SELECT sl.id, sl.token, sl.created_at, u.name AS customer_name
          FROM shared_links sl
-         JOIN users u ON u.id = sl.customer_id
-         WHERE sl.agent_id = $1 AND sl.opened_at IS NULL
+         JOIN users u ON u.id = sl.customer_id AND u.deleted_at IS NULL
+         WHERE sl.agent_id = $1 AND sl.opened_at IS NULL AND sl.deleted_at IS NULL
          ORDER BY sl.id DESC LIMIT 6`,
         [agent.id]
       ),

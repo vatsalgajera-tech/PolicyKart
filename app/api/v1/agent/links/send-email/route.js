@@ -47,6 +47,7 @@ export async function POST(request) {
      JOIN users c ON c.id = sl.customer_id AND c.deleted_at IS NULL
      WHERE sl.token = $1
        AND sl.agent_id = $2
+       AND sl.deleted_at IS NULL
      LIMIT 1`,
     [token, agent.id]
   );

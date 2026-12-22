@@ -231,7 +231,9 @@ export default function AgentCustomersPage() {
           >
             <option value="All">All Statuses</option>
             <option value="New Customer">New Customer</option>
+            <option value="Link Sent">Link Sent</option>
             <option value="Link Opened">Link Opened</option>
+            <option value="Link Expired">Link Expired</option>
             <option value="Policies Applied">Policies Applied</option>
             <option value="Active Policyholder">Active Policyholder</option>
           </select>

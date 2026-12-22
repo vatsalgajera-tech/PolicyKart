@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { logEvent } from "@/lib/tracking";
 import { positiveIdSchema, saveCustomerSchema } from "@/lib/validators/customer";
 import { parseWithSchema } from "@/lib/validators/parse";
 
@@ -23,16 +24,31 @@ export async function GET() {
          cir.created_at,
          EXISTS(
            SELECT 1 FROM applications a
-           WHERE a.customer_id = u.id AND a.agent_id = $1 AND a.status = 'approved'
+           WHERE a.customer_id = u.id AND a.agent_id = $1 AND a.status = 'approved' AND a.deleted_at IS NULL
          ) AS has_active_policy,
          EXISTS(
            SELECT 1 FROM applications a
-           WHERE a.customer_id = u.id AND a.agent_id = $1
+           WHERE a.customer_id = u.id AND a.agent_id = $1 AND a.deleted_at IS NULL
          ) AS has_application,
          EXISTS(
            SELECT 1 FROM shared_links sl
-           WHERE sl.customer_id = u.id AND sl.agent_id = $1 AND sl.opened_at IS NOT NULL
-         ) AS has_opened_link
+           WHERE sl.customer_id = u.id AND sl.agent_id = $1 AND sl.opened_at IS NOT NULL AND sl.deleted_at IS NULL
+         ) AS has_opened_link,
+         EXISTS(
+           SELECT 1 FROM shared_links sl
+           WHERE sl.customer_id = u.id
+             AND sl.agent_id = $1
+             AND sl.deleted_at IS NULL
+             AND (sl.expires_at IS NULL OR sl.expires_at > NOW())
+         ) AS has_sent_link,
+         EXISTS(
+           SELECT 1 FROM shared_links sl
+           WHERE sl.customer_id = u.id
+             AND sl.agent_id = $1
+             AND sl.deleted_at IS NULL
+             AND sl.expires_at IS NOT NULL
+             AND sl.expires_at <= NOW()
+         ) AS has_expired_link
        FROM customer_insure_require cir
        JOIN users u ON u.id = cir.customer_user_id
        WHERE cir.agent_user_id = $1
@@ -47,6 +63,8 @@ export async function GET() {
       if (c.has_active_policy) status = "Active Policyholder";
       else if (c.has_application) status = "Policies Applied";
       else if (c.has_opened_link) status = "Link Opened";
+      else if (c.has_sent_link) status = "Link Sent";
+      else if (c.has_expired_link) status = "Link Expired";
       return { ...c, status };
     });
 
@@ -191,12 +209,79 @@ export async function DELETE(req) {
       return NextResponse.json({ message: "customerId is required" }, { status: 400 });
     }
 
-    await query(
-      `UPDATE customer_insure_require
-       SET deleted_at = NOW(), deleted_by = $1
-       WHERE agent_user_id = $1 AND customer_user_id = $2`,
-      [agent.id, parsedId.data]
-    );
+    const customerId = parsedId.data;
+
+    await withTransaction(async (client) => {
+      await client.query(
+        `UPDATE customer_insure_require
+         SET deleted_at = NOW(), deleted_by = $1, updated_at = NOW(), updated_by = $1
+         WHERE agent_user_id = $1 AND customer_user_id = $2 AND deleted_at IS NULL`,
+        [agent.id, customerId]
+      );
+
+      await client.query(
+        `UPDATE shared_links
+         SET deleted_at = NOW(),
+             deleted_by = $1,
+             expires_at = LEAST(COALESCE(expires_at, NOW()), NOW()),
+             updated_at = NOW(),
+             updated_by = $1
+         WHERE agent_id = $1 AND customer_id = $2 AND deleted_at IS NULL`,
+        [agent.id, customerId]
+      );
+
+      await client.query(
+        `UPDATE documents
+         SET deleted_at = NOW(), deleted_by = $1, updated_at = NOW(), updated_by = $1
+         WHERE deleted_at IS NULL
+           AND (
+             application_id IN (
+               SELECT id FROM applications WHERE agent_id = $1 AND customer_id = $2
+             )
+             OR (owner_user_id = $2 AND application_id IS NULL)
+           )`,
+        [agent.id, customerId]
+      );
+
+      await client.query(
+        `UPDATE applications
+         SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1
+         WHERE agent_id = $1 AND customer_id = $2 AND deleted_at IS NULL`,
+        [agent.id, customerId]
+      );
+
+      const otherAgents = await client.query(
+        `SELECT 1 FROM customer_insure_require
+         WHERE customer_user_id = $1 AND deleted_at IS NULL
+         LIMIT 1`,
+        [customerId]
+      );
+
+      if (otherAgents.rows.length === 0) {
+        await client.query(
+          `UPDATE documents
+           SET deleted_at = NOW(), deleted_by = $1, updated_at = NOW(), updated_by = $1
+           WHERE owner_user_id = $2 AND deleted_at IS NULL`,
+          [agent.id, customerId]
+        );
+
+        await client.query(
+          `UPDATE users
+           SET deleted_at = NOW(), deleted_by = $1, updated_at = NOW(), updated_by = $1
+           WHERE id = $2 AND role = 'customer' AND deleted_at IS NULL`,
+          [agent.id, customerId]
+        );
+      }
+    });
+
+    await logEvent({
+      userId: agent.id,
+      role: "agent",
+      category: "customer",
+      event: "customer_deleted",
+      entityType: "users",
+      entityId: customerId,
+    });
 
     return NextResponse.json({ ok: true });
   } catch (err) {

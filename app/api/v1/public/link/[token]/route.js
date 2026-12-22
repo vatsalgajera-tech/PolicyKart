@@ -30,6 +30,8 @@ export async function GET(_req, { params }) {
        LEFT JOIN customer_insure_require cir
          ON cir.agent_user_id = sl.agent_id AND cir.customer_user_id = sl.customer_id AND cir.deleted_at IS NULL
        WHERE sl.token = $1
+         AND sl.deleted_at IS NULL
+         AND cu.deleted_at IS NULL
        LIMIT 1`,
       [token]
     );
@@ -122,6 +124,8 @@ export async function POST(req, { params }) {
        FROM shared_links sl
        JOIN users u ON u.id = sl.customer_id
        WHERE sl.token = $1
+         AND sl.deleted_at IS NULL
+         AND u.deleted_at IS NULL
        LIMIT 1`,
       [token]
     );

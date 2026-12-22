@@ -51,9 +51,9 @@ export async function GET() {
              WHERE a.shared_link_id = sl.id AND (a.payment_id IS NOT NULL OR a.status <> 'draft')
            ) AS is_used
          FROM shared_links sl
-         JOIN users u ON u.id = sl.customer_id
+         JOIN users u ON u.id = sl.customer_id AND u.deleted_at IS NULL
          LEFT JOIN shared_link_policies slp ON slp.shared_link_id = sl.id
-         WHERE sl.agent_id = $1
+         WHERE sl.agent_id = $1 AND sl.deleted_at IS NULL
          GROUP BY sl.id, u.id
          ORDER BY sl.id DESC`,
         [agent.id]
@@ -192,7 +192,7 @@ export async function PATCH(req) {
       const res = await query(
         `UPDATE shared_links
          SET expires_at = NOW() + interval '7 days', updated_by = $1, updated_at = NOW()
-         WHERE id = $2 AND agent_id = $1
+         WHERE id = $2 AND agent_id = $1 AND deleted_at IS NULL
          RETURNING id, token, expires_at`,
         [agent.id, Number(linkId)]
       );
@@ -203,7 +203,7 @@ export async function PATCH(req) {
         `UPDATE shared_links
          SET expires_at = GREATEST(expires_at, NOW()) + ($3 || ' days')::interval,
              updated_by = $1, updated_at = NOW()
-         WHERE id = $2 AND agent_id = $1
+         WHERE id = $2 AND agent_id = $1 AND deleted_at IS NULL
          RETURNING id, token, expires_at`,
         [agent.id, Number(linkId), extDays]
       );
@@ -216,7 +216,7 @@ export async function PATCH(req) {
              opened_at = NULL,
              expires_at = GREATEST(expires_at, NOW() + interval '7 days'),
              updated_by = $1, updated_at = NOW()
-         WHERE id = $2 AND agent_id = $1
+         WHERE id = $2 AND agent_id = $1 AND deleted_at IS NULL
          RETURNING id, token, expires_at`,
         [agent.id, Number(linkId), newToken]
       );
@@ -226,7 +226,7 @@ export async function PATCH(req) {
       const res = await query(
         `UPDATE shared_links
          SET expires_at = NOW(), updated_by = $1, updated_at = NOW()
-         WHERE id = $2 AND agent_id = $1
+         WHERE id = $2 AND agent_id = $1 AND deleted_at IS NULL
          RETURNING id, token, expires_at`,
         [agent.id, Number(linkId)]
       );
