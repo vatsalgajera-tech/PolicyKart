@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { evaluatePolicyEligibility } from "@/lib/eligibility";
+import SendPolicyEmailModal from "@/components/ui/SendPolicyEmailModal";
 
 function getDefaultExpiryDate(daysAhead = 7) {
   const d = new Date();
@@ -48,6 +49,8 @@ function ControlPanelContent() {
   const [error, setError] = useState("");
   const [generatedLink, setGeneratedLink] = useState(null);
   const [copiedKey, setCopiedKey] = useState("");
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailedTo, setEmailedTo] = useState("");
 
   async function loadData(preserveSelection = true) {
     try {
@@ -184,6 +187,7 @@ function ControlPanelContent() {
     setPolicySearch("");
     setShowFilteredOut(false);
     setGeneratedLink(null);
+    setEmailedTo("");
     setError("");
   }
 
@@ -222,6 +226,7 @@ function ControlPanelContent() {
         customer: selectedCustomer,
         message,
       });
+      setEmailedTo("");
       await loadData(true);
     } finally {
       setSaving(false);
@@ -237,19 +242,6 @@ function ControlPanelContent() {
     navigator.clipboard?.writeText(text);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(""), 2000);
-  }
-
-  function getWhatsAppHref(mobile, msgText, token) {
-    const cleanPhone = String(mobile || "").replace(/\D/g, "");
-    const phoneWithCc = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-    const text = `${msgText || "Here are your recommended insurance policies:"}\n${getLinkUrl(token)}`;
-    return `https://wa.me/${phoneWithCc}?text=${encodeURIComponent(text)}`;
-  }
-
-  function getEmailHref(email, customerName, msgText, token) {
-    const subject = `Recommended Insurance Policies for ${customerName || "You"} — PolicyKart`;
-    const body = `${msgText || ""}\n\nView & Compare Policies:\n${getLinkUrl(token)}`;
-    return `mailto:${email || ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 
   const custReq = selectedCustomer?.requirements || {};
@@ -602,34 +594,39 @@ function ControlPanelContent() {
                 >
                   Preview Customer View
                 </a>
-                <a
-                  href={getWhatsAppHref(
-                    generatedLink.customer?.mobile,
-                    generatedLink.message,
-                    generatedLink.token
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pk-btn pk-btn-sm bg-[#16a34a] hover:bg-[#15803d] text-white px-3 py-1.5"
+                <button
+                  type="button"
+                  onClick={() => setEmailModalOpen(true)}
+                  className="pk-btn pk-btn-sm pk-btn-primary px-3 py-1.5 cursor-pointer"
                 >
-                  Send via WhatsApp
-                </a>
-                <a
-                  href={getEmailHref(
-                    generatedLink.customer?.email,
-                    generatedLink.customer?.name,
-                    generatedLink.message,
-                    generatedLink.token
-                  )}
-                  className="pk-btn pk-btn-sm border border-[#99f6e4] bg-white hover:bg-[#f0fdfa] text-[#0f766e] px-3 py-1.5"
-                >
-                  Send via SMS or Email
-                </a>
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"
+                    />
+                  </svg>
+                  <span>Send via Email</span>
+                </button>
               </div>
+              {emailedTo && (
+                <div className="text-xs font-medium text-[#065f46]">
+                  Policy link email sent to <span className="font-semibold">{emailedTo}</span>.
+                </div>
+              )}
             </div>
           )}
         </form>
       </div>
+
+      {emailModalOpen && generatedLink && (
+        <SendPolicyEmailModal
+          open={emailModalOpen}
+          link={generatedLink}
+          onClose={() => setEmailModalOpen(false)}
+          onSent={(recipient) => setEmailedTo(recipient)}
+        />
+      )}
     </div>
   );
 }

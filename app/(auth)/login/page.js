@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Footer from "@/components/layout/Footer";
+import ResetPasswordModal from "@/components/ui/ResetPasswordModal";
 
 const ROLES = [
   { key: "admin", label: "Admin" },
@@ -18,6 +19,7 @@ export default function LoginPage() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
 
   // Handle form submission
   async function handleSubmit(e) {
@@ -168,9 +170,18 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Password
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setResetOpen(true)}
+                      className="text-xs font-semibold text-[#0d7c66] hover:text-[#0f766e] hover:underline cursor-pointer"
+                    >
+                      Reset Password?
+                    </button>
+                  </div>
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -204,7 +215,7 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
-                {/*  // <h1>Forget Password */}
+                {/* Reset password dialog handled via ResetPasswordModal */}
 
 
                 <button
@@ -327,6 +338,7 @@ export default function LoginPage() {
         </div>
       </main>
       <Footer />
+      <ResetPasswordModal open={resetOpen} onClose={() => setResetOpen(false)} />
     </div>
   );
 }
