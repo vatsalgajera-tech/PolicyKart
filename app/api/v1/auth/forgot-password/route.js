@@ -1,24 +1,13 @@
-import crypto from "crypto";
 import { nanoid } from "nanoid";
 import { query } from "@/lib/db";
+import { hashPassword } from "@/lib/password";
 import { ok, fail } from "@/lib/response";
 import { logEvent } from "@/lib/tracking";
-import { sendPasswordResetEmail } from "@/lib/mail";
+import { sendPasswordResetEmail, getBaseUrl } from "@/lib/mail";
 import { forgotPasswordSchema } from "@/lib/validators/auth";
 import { parseWithSchema } from "@/lib/validators/parse";
 
-function hashResetToken(token) {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
-
-function getBaseUrl(request) {
-  if (process.env.NEXT_PUBLIC_APP_URL) {
-    return process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
-  }
-  const origin = request.headers.get("origin");
-  if (origin) return origin.replace(/\/+$/, "");
-  return new URL(request.url).origin;
-}
+// Link get Localhost currently but then our domain policykart.in will come from .env file 
 
 export async function POST(request) {
   let body;
@@ -61,8 +50,9 @@ export async function POST(request) {
     return fail("Only approved and active accounts can reset their password.", 403);
   }
 
-  const token = nanoid(20);
-  const tokenHash = hashResetToken(token);
+  const secret = nanoid(20);
+  const tokenHash = await hashPassword(secret);
+  const token = `${user.id}.${secret}`;
   const resetUrl = `${getBaseUrl(request)}/reset-password/${token}`;
 
   await query(
@@ -75,6 +65,7 @@ export async function POST(request) {
   );
 
   try {
+    // Goes to mail.js file template mail send
     await sendPasswordResetEmail({
       to: user.email,
       name: user.name,
@@ -89,7 +80,7 @@ export async function POST(request) {
       [user.id]
     );
     console.error("Password reset email failed:", err.message);
-    return fail("Failed to send reset email. Please check SMTP configuration and try again.", 500);
+    return fail("Failed to send reset email. Try again later.", 500);
   }
 
   await logEvent({

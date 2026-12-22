@@ -2,18 +2,9 @@ import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { ok, fail } from "@/lib/response";
 import { logEvent } from "@/lib/tracking";
-import { sendPolicyLinkEmail } from "@/lib/mail";
+import { sendPolicyLinkEmail, getBaseUrl } from "@/lib/mail";
 import { sendPolicyLinkEmailSchema } from "@/lib/validators/catalog";
 import { parseWithSchema } from "@/lib/validators/parse";
-
-function getBaseUrl(request) {
-  if (process.env.NEXT_PUBLIC_APP_URL) {
-    return process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
-  }
-  const origin = request.headers.get("origin");
-  if (origin) return origin.replace(/\/+$/, "");
-  return new URL(request.url).origin;
-}
 
 export async function POST(request) {
   const agent = await getApiUser(["agent"]);

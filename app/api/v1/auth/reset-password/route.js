@@ -1,29 +1,39 @@
-import crypto from "crypto";
 import { query } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, verifyPassword } from "@/lib/password";
 import { ok, fail } from "@/lib/response";
 import { logEvent } from "@/lib/tracking";
 import { resetPasswordSchema } from "@/lib/validators/auth";
 import { parseWithSchema } from "@/lib/validators/parse";
 
-function hashResetToken(token) {
-  return crypto.createHash("sha256").update(token).digest("hex");
+function parseCompositeToken(rawToken) {
+  const parts = String(rawToken || "").trim().split(".");
+  if (parts.length !== 2) return null;
+  const [idPart, secret] = parts;
+  if (!/^\d+$/.test(idPart) || secret.length !== 20) return null;
+  const userId = Number(idPart);
+  if (!Number.isSafeInteger(userId) || userId <= 0) return null;
+  return { userId, secret };
 }
 
-async function findAuthorizedUserByToken(token) {
-  const tokenHash = hashResetToken(token);
+async function findAuthorizedUserByToken(rawToken) {
+  const parsedToken = parseCompositeToken(rawToken);
+  if (!parsedToken) {
+    return { error: fail("This reset link is invalid or has expired.", 400) };
+  }
+
   const { rows } = await query(
-    `SELECT id, role, name, email, agent_status
+    `SELECT id, role, name, email, agent_status, reset_token_hash
        FROM users
-      WHERE reset_token_hash = $1
+      WHERE id = $1
+        AND reset_token_hash IS NOT NULL
         AND reset_expires_at > NOW()
         AND deleted_at IS NULL
       LIMIT 1`,
-    [tokenHash]
+    [parsedToken.userId]
   );
 
   const user = rows[0];
-  if (!user) {
+  if (!user || !(await verifyPassword(parsedToken.secret, user.reset_token_hash))) {
     return { error: fail("This reset link is invalid or has expired.", 400) };
   }
 
@@ -31,15 +41,11 @@ async function findAuthorizedUserByToken(token) {
     return { error: fail("You are not authorized to reset this account's password.", 403) };
   }
 
-  return { user, tokenHash };
+  return { user, tokenHash: user.reset_token_hash };
 }
 
 export async function GET(request) {
   const token = String(request.nextUrl.searchParams.get("token") || "").trim();
-  if (token.length !== 20) {
-    return fail("This reset link is invalid or has expired.", 400);
-  }
-
   const { user, error } = await findAuthorizedUserByToken(token);
   if (error) return error;
 
@@ -58,6 +64,7 @@ export async function POST(request) {
     return fail("Invalid request.", 400);
   }
 
+  // Input Validators ZOD
   const parsed = parseWithSchema(resetPasswordSchema, body);
   if (!parsed.success) {
     return fail(parsed.message, 400);

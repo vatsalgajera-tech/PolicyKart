@@ -621,6 +621,7 @@ function ControlPanelContent() {
 
       {emailModalOpen && generatedLink && (
         <SendPolicyEmailModal
+          key={generatedLink.token}
           open={emailModalOpen}
           link={generatedLink}
           onClose={() => setEmailModalOpen(false)}

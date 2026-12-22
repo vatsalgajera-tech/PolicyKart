@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import SendPolicyEmailModal from "@/components/ui/SendPolicyEmailModal";
 
 function formatDateTime(val) {
   if (!val) return "";
@@ -26,6 +27,7 @@ export default function AgentLinkHistoryPage() {
   const [copiedKey, setCopiedKey] = useState("");
   const [busyLinkId, setBusyLinkId] = useState(null);
   const [confirmState, setConfirmState] = useState(null);
+  const [emailModalLink, setEmailModalLink] = useState(null);
 
   async function loadLinks() {
     try {
@@ -254,6 +256,13 @@ export default function AgentLinkHistoryPage() {
                       </button>
                       <button
                         type="button"
+                        onClick={() => setEmailModalLink(l)}
+                        className="pk-btn pk-btn-sm border border-[#99f6e4] text-[#0f766e] hover:bg-[#f0fdfa] cursor-pointer"
+                      >
+                        Send Email
+                      </button>
+                      <button
+                        type="button"
                         disabled={busy}
                         onClick={() =>
                           setConfirmState({
@@ -323,6 +332,15 @@ export default function AgentLinkHistoryPage() {
           if (fn) await fn();
         }}
       />
+
+      {emailModalLink && (
+        <SendPolicyEmailModal
+          key={emailModalLink.token}
+          open={Boolean(emailModalLink)}
+          link={emailModalLink}
+          onClose={() => setEmailModalLink(null)}
+        />
+      )}
     </div>
   );
 }
