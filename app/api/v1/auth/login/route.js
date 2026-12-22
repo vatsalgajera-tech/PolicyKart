@@ -3,8 +3,8 @@ import { verifyPassword } from "@/lib/password";
 import { signToken, setAuthCookie, dashboardPath } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
 import { ok, fail } from "@/lib/response";
-
-const ROLES = ["admin", "agent", "customer"];
+import { loginSchema } from "@/lib/validators/auth";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function POST(request) {
     let body;
@@ -14,13 +14,15 @@ export async function POST(request) {
         return fail("Invalid request", 400);
     }
 
-    const role = String(body.role || "").toLowerCase();
-    const identifier = String(body.identifier || "").trim();
-    const password = String(body.password || "");
-
-    if (!ROLES.includes(role) || !identifier || !password) {
+    const parsed = parseWithSchema(loginSchema, {
+        role: String(body.role || "").toLowerCase(),
+        identifier: body.identifier,
+        password: body.password,
+    });
+    if (!parsed.success) {
         return fail("Role, ID/email and password are required", 400);
     }
+    const { role, identifier, password } = parsed.data;
 
     const { rows } = await query(
         `SELECT id, user_code, role, name, password_hash, agent_status, status_reason

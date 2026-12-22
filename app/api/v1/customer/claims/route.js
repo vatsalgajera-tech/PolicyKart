@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import { submitClaimSchema, customerClaimReplySchema } from "@/lib/validators/claim";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -110,19 +112,19 @@ export async function POST(req) {
     }
 
     const b = await req.json();
-    const applicationId = Number(b.applicationId);
-    const claimAmount = Number(b.claimAmount || 0);
-    const incidentDate = String(b.incidentDate || "").trim();
-    const description = String(b.description || "").trim();
-    const status = b.isDraft ? "draft" : "submitted";
-    const documentIds = Array.isArray(b.documentIds) ? b.documentIds.map(Number).filter(Boolean) : [];
-
-    if (!applicationId || !incidentDate || !description || claimAmount <= 0) {
-      return NextResponse.json(
-        { message: "Active policy, incident date, claim amount, and description are required." },
-        { status: 400 }
-      );
+    const parsed = parseWithSchema(submitClaimSchema, b);
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const {
+      applicationId,
+      claimAmount,
+      incidentDate,
+      description,
+      isDraft,
+      documentIds,
+    } = parsed.data;
+    const status = isDraft ? "draft" : "submitted";
 
     const appRes = await query(
       `SELECT id FROM applications WHERE id = $1 AND customer_id = $2 AND status = 'approved' LIMIT 1`,
@@ -232,13 +234,11 @@ export async function PATCH(req) {
           { status: 400 }
         );
       }
-      const msg = String(b.message || "").trim();
-      if (!msg) {
-        return NextResponse.json({ message: "Reply message is required." }, { status: 400 });
+      const parsedReply = parseWithSchema(customerClaimReplySchema, b);
+      if (!parsedReply.success) {
+        return NextResponse.json({ message: parsedReply.message }, { status: 400 });
       }
-      const documentIds = Array.isArray(b.documentIds)
-        ? b.documentIds.map(Number).filter(Boolean)
-        : [];
+      const { message: msg, documentIds } = parsedReply.data;
 
       await withTransaction(async (client) => {
         await client.query(

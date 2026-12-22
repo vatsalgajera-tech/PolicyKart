@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import { verifyDocumentSchema } from "@/lib/validators/application";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function PATCH(req) {
   try {
@@ -10,13 +12,11 @@ export async function PATCH(req) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { documentId, status, remarks } = await req.json();
-    if (!documentId || !["approved", "rejected"].includes(status)) {
-      return NextResponse.json(
-        { message: "documentId and status ('approved' or 'rejected') are required." },
-        { status: 400 }
-      );
+    const parsed = parseWithSchema(verifyDocumentSchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { documentId, status, remarks } = parsed.data;
 
     const docRes = await query(
       `SELECT d.id, d.status, d.application_id, d.claim_id, d.document_type,

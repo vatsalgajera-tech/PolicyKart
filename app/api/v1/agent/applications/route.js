@@ -3,6 +3,8 @@ import { nanoid } from "nanoid";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import { agentApplicationDecisionSchema } from "@/lib/validators/application";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -103,10 +105,11 @@ export async function PATCH(req) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { applicationId, action, message, reason } = await req.json();
-    if (!applicationId || !action) {
-      return NextResponse.json({ message: "applicationId and action are required." }, { status: 400 });
+    const parsed = parseWithSchema(agentApplicationDecisionSchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { applicationId, action, message, reason } = parsed.data;
 
     const appRes = await query(
       `SELECT a.id, a.status, a.payment_id, p.commission_rate

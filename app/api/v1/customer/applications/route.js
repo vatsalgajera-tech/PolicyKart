@@ -3,6 +3,11 @@ import { nanoid } from "nanoid";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import {
+  customerApplicationPaySchema,
+  customerApplicationReplySchema,
+} from "@/lib/validators/application";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -124,8 +129,11 @@ export async function POST(req) {
     }
 
     if (action === "pay") {
-      const outcome = body.outcome === "failure" ? "failed" : "success";
-      const method = String(body.method || "UPI");
+      const parsedPay = parseWithSchema(customerApplicationPaySchema, body);
+      if (!parsedPay.success) {
+        return NextResponse.json({ message: parsedPay.message }, { status: 400 });
+      }
+      const { outcome, method } = parsedPay.data;
       const amount = Number(app.premium_amount || 0) + Number(app.tax_fee_amount || 0);
       const orderId = `PAY-${nanoid(8).toUpperCase()}`;
       const txnId = outcome === "success" ? `TXN-${nanoid(10).toUpperCase()}` : null;
@@ -199,16 +207,11 @@ export async function POST(req) {
           { status: 400 }
         );
       }
-      const msg = String(body.message || "").trim();
-      const documentIds = Array.isArray(body.documentIds)
-        ? body.documentIds.map(Number).filter(Boolean)
-        : [];
-      if (!msg && documentIds.length === 0) {
-        return NextResponse.json(
-          { message: "Please enter a reply message or attach at least one document." },
-          { status: 400 }
-        );
+      const parsedReply = parseWithSchema(customerApplicationReplySchema, body);
+      if (!parsedReply.success) {
+        return NextResponse.json({ message: parsedReply.message }, { status: 400 });
       }
+      const { message: msg, documentIds } = parsedReply.data;
       const queryMessage =
         msg || `Uploaded ${documentIds.length} supporting document(s) in response to advisor query.`;
 

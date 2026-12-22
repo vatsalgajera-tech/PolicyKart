@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { createCategorySchema } from "@/lib/validators/catalog";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -35,11 +37,11 @@ export async function POST(req) {
     if (!admin) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
-    const { name, description, is_active = true } = await req.json();
-
-    if (!name || !String(name).trim()) {
-      return NextResponse.json({ message: "Category name is required." }, { status: 400 });
+    const parsed = parseWithSchema(createCategorySchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { name, description, is_active } = parsed.data;
 
     const res = await query(
       `INSERT INTO categories (name, description, is_active, created_by, updated_by)

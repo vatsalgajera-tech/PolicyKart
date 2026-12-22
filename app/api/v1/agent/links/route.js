@@ -3,6 +3,8 @@ import { nanoid } from "nanoid";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import { createShareLinkSchema } from "@/lib/validators/catalog";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -76,14 +78,11 @@ export async function POST(req) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { customerId, policyIds, message, expiryDays, expiresAt } = await req.json();
-    const ids = Array.isArray(policyIds) ? policyIds.map(Number).filter(Boolean) : [];
-    if (!customerId || ids.length === 0) {
-      return NextResponse.json(
-        { message: "Please select a customer and at least one eligible policy." },
-        { status: 400 }
-      );
+    const parsed = parseWithSchema(createShareLinkSchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { customerId, policyIds: ids, message, expiryDays, expiresAt } = parsed.data;
 
     // Verify customer belongs to this agent
     const custCheck = await query(
@@ -136,17 +135,17 @@ export async function POST(req) {
     const link = await withTransaction(async (client) => {
       const ins = expiresAtIso
         ? await client.query(
-            `INSERT INTO shared_links (agent_id, customer_id, token, message, expires_at, created_by, updated_by)
+          `INSERT INTO shared_links (agent_id, customer_id, token, message, expires_at, created_by, updated_by)
              VALUES ($1, $2, $3, $4, $5::timestamptz, $1, $1)
              RETURNING id, customer_id, token, message, expires_at, created_at`,
-            [agent.id, Number(customerId), token, String(message || "").trim() || null, expiresAtIso]
-          )
+          [agent.id, Number(customerId), token, String(message || "").trim() || null, expiresAtIso]
+        )
         : await client.query(
-            `INSERT INTO shared_links (agent_id, customer_id, token, message, expires_at, created_by, updated_by)
+          `INSERT INTO shared_links (agent_id, customer_id, token, message, expires_at, created_by, updated_by)
              VALUES ($1, $2, $3, $4, NOW() + ($5 || ' days')::interval, $1, $1)
              RETURNING id, customer_id, token, message, expires_at, created_at`,
-            [agent.id, Number(customerId), token, String(message || "").trim() || null, days]
-          );
+          [agent.id, Number(customerId), token, String(message || "").trim() || null, days]
+        );
 
       const linkRow = ins.rows[0];
       for (const pid of validIds) {

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { createPolicySchema } from "@/lib/validators/catalog";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -44,14 +46,11 @@ export async function POST(req) {
     if (!admin) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
-    const b = await req.json();
-
-    if (!b.company_id || !b.category_id || !b.name || !b.uin) {
-      return NextResponse.json(
-        { message: "Company, category, plan name, and UIN are required." },
-        { status: 400 }
-      );
+    const parsed = parseWithSchema(createPolicySchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const b = parsed.data;
 
     const compCheck = await query(
       `SELECT is_active FROM companies WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { saveCustomerSchema } from "@/lib/validators/customer";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -62,30 +64,37 @@ export async function POST(req) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     const b = await req.json();
-
-    const name = String(b.name || "").trim();
-    const rawMobile = String(b.mobile || "").trim().replace(/\s+/g, "");
-    const mobile = rawMobile.replace(/^\+91/, "");
-    const email = String(b.email || "").trim().toLowerCase() || `${mobile}@customer.policykart.com`;
-    const editCustomerId = b.customerId ? Number(b.customerId) : null;
-
-    if (!name || !mobile) {
-      return NextResponse.json({ message: "Full Name and Mobile Number are required." }, { status: 400 });
+    const parsed = parseWithSchema(saveCustomerSchema, b);
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
-    if (!/^\d{10}$/.test(mobile)) {
-      return NextResponse.json({ message: "Please enter a valid 10-digit mobile number." }, { status: 400 });
-    }
+    const {
+      customerId: editCustomerId,
+      name,
+      mobile,
+      email: rawEmail,
+      age,
+      gender,
+      city,
+      income,
+      types,
+      vehicle,
+      health,
+      life,
+      notes,
+    } = parsed.data;
+    const email = rawEmail || `${mobile}@customer.policykart.com`;
 
     const requirements = {
-      types: Array.isArray(b.types) ? b.types : [],
-      age: Number(b.age || 30),
-      income: Number(b.income || 0),
-      gender: b.gender || "Male",
-      city: b.city || "",
-      vehicle: b.vehicle || {},
-      health: b.health || {},
-      life: b.life || {},
-      notes: b.notes || "",
+      types,
+      age,
+      income,
+      gender,
+      city,
+      vehicle,
+      health,
+      life,
+      notes,
     };
 
     const result = await withTransaction(async (client) => {
@@ -117,9 +126,9 @@ export async function POST(req) {
       }
 
       const basicDetails = JSON.stringify({
-        city: b.city || "",
-        gender: b.gender || "Male",
-        age: Number(b.age || 30),
+        city,
+        gender,
+        age,
       });
 
       if (!customerId) {

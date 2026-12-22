@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { createCompanySchema } from "@/lib/validators/catalog";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -51,23 +53,20 @@ export async function POST(req) {
     if (!admin) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
+    const parsed = parseWithSchema(createCompanySchema, await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
+    }
     const {
       name,
       short_code,
       irdai_reg_no,
-      insurance_types = [],
-      verification_status = "verified",
-      is_active = true,
-      contact = {},
-      details = {},
-    } = await req.json();
-
-    if (!name || !irdai_reg_no) {
-      return NextResponse.json(
-        { message: "Company name and IRDAI registration number are required." },
-        { status: 400 }
-      );
-    }
+      insurance_types,
+      verification_status,
+      is_active,
+      contact,
+      details,
+    } = parsed.data;
 
     const active = verification_status === "verified" ? Boolean(is_active) : false;
 

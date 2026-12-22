@@ -3,6 +3,8 @@ import { nanoid } from "nanoid";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import { agentClaimDecisionSchema } from "@/lib/validators/claim";
+import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
   try {
@@ -97,11 +99,11 @@ export async function PATCH(req) {
     }
 
     const b = await req.json();
-    const claimId = Number(b.claimId);
-    const action = b.action;
-    if (!claimId || !action) {
-      return NextResponse.json({ message: "claimId and action are required." }, { status: 400 });
+    const parsed = parseWithSchema(agentClaimDecisionSchema, b);
+    if (!parsed.success) {
+      return NextResponse.json({ message: parsed.message }, { status: 400 });
     }
+    const { claimId, action } = parsed.data;
 
     const clRes = await query(
       `SELECT cl.id, cl.application_id, cl.status, cl.claim_amount, cl.settlement_details
