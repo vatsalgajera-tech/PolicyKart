@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
-import { changePasswordSchema } from "@/lib/validators/auth";
+import { fetchUserProfile, handleProfilePatch } from "@/lib/profile";
 import { updateSettingsSchema } from "@/lib/validators/catalog";
-import { updateProfileSchema } from "@/lib/validators/customer";
 import { parseWithSchema } from "@/lib/validators/parse";
 
 export async function GET() {
@@ -13,19 +11,15 @@ export async function GET() {
     if (!admin) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
-    const [res, settingsRes] = await Promise.all([
-      query(
-        `SELECT id, user_code, name, email, mobile, basic_details
-         FROM users WHERE id = $1 LIMIT 1`,
-        [admin.id]
-      ),
+    const [profile, settingsRes] = await Promise.all([
+      fetchUserProfile(admin.id),
       query(
         `SELECT id, platform_charge_rate, gst_rate, tds_rate, registration_fee
          FROM settings ORDER BY id DESC LIMIT 1`
       ),
     ]);
     return NextResponse.json({
-      profile: res.rows[0] || null,
+      profile,
       settings: settingsRes.rows[0] || null,
     });
   } catch (err) {
@@ -67,39 +61,7 @@ export async function PATCH(req) {
       return NextResponse.json({ message: "Platform settings updated." });
     }
 
-    if (body.action === "change_password") {
-      const parsedPw = parseWithSchema(changePasswordSchema, body);
-      if (!parsedPw.success) {
-        return NextResponse.json({ message: parsedPw.message }, { status: 400 });
-      }
-      const { currentPassword, newPassword } = parsedPw.data;
-      const res = await query(`SELECT password_hash FROM users WHERE id = $1 LIMIT 1`, [admin.id]);
-      const valid = res.rows[0]?.password_hash && (await bcrypt.compare(currentPassword, res.rows[0].password_hash));
-      if (!valid) {
-        return NextResponse.json({ message: "Current password is incorrect." }, { status: 400 });
-      }
-      const hash = await bcrypt.hash(newPassword, 10);
-      await query(`UPDATE users SET password_hash = $1, updated_at = NOW(), updated_by = $2 WHERE id = $2`, [
-        hash,
-        admin.id,
-      ]);
-      return NextResponse.json({ message: "Password updated successfully." });
-    }
-
-    const parsedProfile = parseWithSchema(updateProfileSchema, body);
-    if (!parsedProfile.success) {
-      return NextResponse.json({ message: parsedProfile.message }, { status: 400 });
-    }
-    const { name, mobile, email } = parsedProfile.data;
-
-    await query(
-      `UPDATE users
-       SET name = $1, mobile = $2, email = $3, updated_at = NOW(), updated_by = $4
-       WHERE id = $4`,
-      [name, mobile || null, email, admin.id]
-    );
-
-    return NextResponse.json({ message: "Profile updated successfully." });
+    return await handleProfilePatch(admin.id, body);
   } catch (err) {
     console.error("admin/profile PATCH error:", err);
     return NextResponse.json({ message: "Failed to update profile" }, { status: 500 });

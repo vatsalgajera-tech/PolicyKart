@@ -129,6 +129,12 @@ export async function POST(req) {
         throw err;
       }
 
+      if (editCustomerId && mobileMatch && Number(mobileMatch.id) !== Number(editCustomerId)) {
+        const err = new Error("This mobile number is already registered to another customer.");
+        err.status = 409;
+        throw err;
+      }
+
       let customerId = mobileMatch?.id || editCustomerId || null;
       const linkedExisting = Boolean(mobileMatch && !editCustomerId);
 

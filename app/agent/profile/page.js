@@ -82,39 +82,15 @@ export default function AgentProfilePage() {
     router.refresh();
   }
 
-  async function handleSaveSettings(e) {
-    e.preventDefault();
-    setSettingsMsg("");
-    setSettingsErr("");
-    const res = await fetch("/api/v1/agent/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_settings",
-        platform_charge_rate: platformChargeRate,
-        gst_rate: gstRate,
-        tds_rate: tdsRate,
-        registration_fee: registrationFee,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setSettingsErr(data.message || "Failed to update settings.");
-      return;
-    }
-    setSettingsMsg("Platform settings saved.");
-    setEditingSettings(false);
-  }
-
   return (
 
     <div className="max-w-[1520px] mx-auto space-y-5">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">Profile Management</h1>
         <p className="text-xs text-[#64748b] mt-1">
-          Manage your admin account details and password.          </p>
+          Manage your agent account details and password.
+        </p>
       </div>
-      <h1 className="text-xl font-bold"></h1>
       <div className="max-w-[1520px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         {/* Left Card: Personal Profile */}
         <div className="pk-card p-6 flex flex-col">

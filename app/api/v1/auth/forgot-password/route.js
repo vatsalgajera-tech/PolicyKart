@@ -38,6 +38,12 @@ export async function POST(request) {
   }
 
   if (user.role === "agent" && user.agent_status !== "approved") {
+    const statusMsg = {
+      pending: "Your agent account is still awaiting admin verification.",
+      rejected: "Your agent registration was rejected and cannot reset its password.",
+      suspended: "Your agent account is suspended and cannot reset its password.",
+    }[user.agent_status] || "Only approved and active accounts can reset their password.";
+
     await logEvent({
       userId: user.id,
       role: user.role,
@@ -47,7 +53,14 @@ export async function POST(request) {
       entityId: user.id,
       details: { reason: `agent_status:${user.agent_status}` },
     });
-    return fail("Only approved and active accounts can reset their password.", 403);
+    return fail(statusMsg, 403);
+  }
+
+  if (user.email.toLowerCase().endsWith("@customer.policykart.com")) {
+    return fail(
+      "This customer account uses a placeholder email. Ask your agent to update your email address, or set your password via your policy link.",
+      400
+    );
   }
 
   const secret = nanoid(20);

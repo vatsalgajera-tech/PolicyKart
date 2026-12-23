@@ -41,7 +41,7 @@ export async function POST(req) {
 
     const result = await withTransaction(async (client) => {
       const existing = await client.query(
-        `SELECT id FROM users WHERE email = $1 OR mobile = $2 LIMIT 1`,
+        `SELECT id FROM users WHERE lower(email) = lower($1) OR mobile = $2 LIMIT 1`,
         [email, mobile]
       );
       if (existing.rows.length > 0) {

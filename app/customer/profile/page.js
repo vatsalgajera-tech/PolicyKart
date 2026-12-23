@@ -82,30 +82,6 @@ export default function CustomerProfilePage() {
     router.refresh();
   }
 
-  async function handleSaveSettings(e) {
-    e.preventDefault();
-    setSettingsMsg("");
-    setSettingsErr("");
-    const res = await fetch("/api/v1/customer/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_settings",
-        platform_charge_rate: platformChargeRate,
-        gst_rate: gstRate,
-        tds_rate: tdsRate,
-        registration_fee: registrationFee,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setSettingsErr(data.message || "Failed to update settings.");
-      return;
-    }
-    setSettingsMsg("Platform settings saved.");
-    setEditingSettings(false);
-  }
-
   return (
 
     <div className="max-w-[1520px] mx-auto space-y-5">

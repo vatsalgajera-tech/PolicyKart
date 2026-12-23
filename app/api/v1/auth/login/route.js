@@ -24,17 +24,35 @@ export async function POST(request) {
     }
     const { role, identifier, password } = parsed.data;
 
+    const normalizedMobile = identifier.replace(/\s+/g, "").replace(/^\+91/, "");
+
     const { rows } = await query(
         `SELECT id, user_code, role, name, password_hash, agent_status, status_reason
        FROM users
       WHERE role = $1 AND deleted_at IS NULL
-        AND (lower(email) = lower($2) OR mobile = $2 OR upper(user_code) = upper($2))
+        AND (lower(email) = lower($2) OR mobile = $2 OR mobile = $3 OR upper(user_code) = upper($2))
       LIMIT 1`,
-        [role, identifier]
+        [role, identifier, normalizedMobile]
     );
     const user = rows[0];
 
-    const valid = user && user.password_hash && (await verifyPassword(password, user.password_hash));
+    if (user && !user.password_hash) {
+        await logEvent({
+            userId: user.id,
+            role: user.role,
+            category: "auth",
+            event: "login_failed",
+            entityType: "users",
+            entityId: user.id,
+            details: { identifier: identifier.toLowerCase(), role, reason: "password_not_set" },
+        });
+        return fail(
+            "Password is not set for this account yet. Use Reset Password or your policy link to set one.",
+            401
+        );
+    }
+
+    const valid = user && (await verifyPassword(password, user.password_hash));
     if (!valid) {
         // Add data in tracking_history table 
         await logEvent({
@@ -54,7 +72,7 @@ export async function POST(request) {
             pending: "Your account is awaiting admin verification.",
             rejected: `Your registration was rejected permanently. Please apply again. ${user.status_reason || ""}`.trim(),
             suspended: `Your account is suspended due to suspicious activity in your account. ${user.status_reason || ""}`.trim(),
-        }[user.agent_status] || "Your account cannot lopug in.";
+        }[user.agent_status] || "Your account cannot log in.";
         return fail(msg, 403);
     }
 

@@ -22,11 +22,11 @@ export async function GET() {
         COALESCE(ag_cir.user_code, ag_creator.user_code) AS agent_code,
         COALESCE(ag_cir.email, ag_creator.email) AS agent_email,
         COALESCE(
-          (SELECT COUNT(*)::int FROM applications a WHERE a.customer_id = u.id),
+          (SELECT COUNT(*)::int FROM applications a WHERE a.customer_id = u.id AND a.deleted_at IS NULL),
           0
         ) AS applications_count,
         COALESCE(
-          (SELECT COUNT(*)::int FROM applications a WHERE a.customer_id = u.id AND a.status = 'approved'),
+          (SELECT COUNT(*)::int FROM applications a WHERE a.customer_id = u.id AND a.status = 'approved' AND a.deleted_at IS NULL),
           0
         ) AS active_policies_count
       FROM users u
