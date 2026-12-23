@@ -76,6 +76,7 @@ export async function POST(request) {
   );
 
   try {
+
     // Goes to mail.js file template mail send
     await sendPasswordResetEmail({
       to: user.email,

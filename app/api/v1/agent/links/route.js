@@ -15,6 +15,7 @@ export async function GET() {
 
     const [custRes, polRes, linksRes] = await Promise.all([
       query(
+        // Customer details
         `SELECT u.id, u.user_code, u.name, u.email, u.mobile, u.basic_details, cir.requirements
          FROM customer_insure_require cir
          JOIN users u ON u.id = cir.customer_user_id AND u.deleted_at IS NULL
@@ -23,6 +24,7 @@ export async function GET() {
         [agent.id]
       ),
       query(
+        // Policy + Company + Category Details
         `SELECT
            p.id, p.name, p.uin, p.coverage, p.premium, p.term_months, p.commission_rate,
            p.eligibility_rules, p.product_details,
@@ -42,6 +44,7 @@ export async function GET() {
         [agent.id]
       ),
       query(
+        // Share Links + Customer Details + Policy Count + Application Status 
         `SELECT
            sl.id, sl.customer_id, sl.token, sl.message, sl.expires_at, sl.opened_at, sl.created_at,
            u.name AS customer_name, u.mobile AS customer_mobile, u.email AS customer_email, u.user_code AS customer_code,
