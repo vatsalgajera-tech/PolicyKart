@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { normalizeCategoryType } from "@/lib/eligibility";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateOnly(val) {
   if (!val) return "—";
@@ -106,6 +107,8 @@ export default function AgentClaimsPage() {
       );
     });
   }, [claims, statusFilter, dateFilter, search]);
+
+  const { pagedItems: pagedClaims, paginationProps } = usePagination(filtered);
 
   function openClaim(c) {
     setSelected(c);
@@ -240,7 +243,7 @@ export default function AgentClaimsPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">Client Claims</h1>
         <p className="text-xs text-[#64748b] mt-1">
@@ -343,7 +346,7 @@ export default function AgentClaimsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => {
+                pagedClaims.map((c) => {
                   const st = CLAIM_STATUS_META[c.status] || CLAIM_STATUS_META.submitted;
                   return (
                     <tr key={c.id}>
@@ -383,6 +386,8 @@ export default function AgentClaimsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* CLAIM REVIEW MODAL */}
       {selected && (

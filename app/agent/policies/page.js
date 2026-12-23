@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 export default function AgentPoliciesPage() {
   const [policies, setPolicies] = useState([]);
@@ -38,8 +39,10 @@ export default function AgentPoliciesPage() {
     });
   }, [policies, companyFilter, categoryFilter]);
 
+  const { pagedItems: pagedPolicies, paginationProps } = usePagination(filtered);
+
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">Available Policies</h1>
@@ -106,7 +109,7 @@ export default function AgentPoliciesPage() {
                   <td colSpan={7} className="text-center py-8 text-[#64748b]">No active policies available.</td>
                 </tr>
               ) : (
-                filtered.map((p) => (
+                pagedPolicies.map((p) => (
                   <tr key={p.id}>
                     <td>
                       <div className="font-semibold text-[#0f172a]">{p.name}</div>
@@ -137,6 +140,8 @@ export default function AgentPoliciesPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {viewPolicy && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">

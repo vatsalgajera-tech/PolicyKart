@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import SendPolicyEmailModal from "@/components/ui/SendPolicyEmailModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateTime(val) {
   if (!val) return "";
@@ -101,8 +102,10 @@ export default function AgentLinkHistoryPage() {
     });
   }, [links, historySearch, historyStatus]);
 
+  const { pagedItems: pagedLinks, paginationProps } = usePagination(filteredLinks, 10);
+
   return (
-    <div className="max-w-[1560px] mx-auto space-y-5">
+    <div className="max-w-[1560px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">Link History</h1>
         <p className="text-xs text-[#64748b] mt-0.5">
@@ -160,7 +163,7 @@ export default function AgentLinkHistoryPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {filteredLinks.map((l) => {
+          {pagedLinks.map((l) => {
             const expired = new Date(l.expires_at) <= new Date();
             const isUsed = Boolean(l.is_used);
             const busy = busyLinkId === l.id;
@@ -317,6 +320,8 @@ export default function AgentLinkHistoryPage() {
           })}
         </div>
       )}
+
+      <Pagination {...paginationProps} />
 
       <ConfirmModal
         open={Boolean(confirmState)}

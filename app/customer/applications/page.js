@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getApplicationStatusMeta } from "@/lib/statuses";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ApplicationPdfModal from "@/components/documents/ApplicationPdfModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateTime(val) {
   if (!val) return "—";
@@ -72,6 +73,8 @@ export default function CustomerApplicationsPage() {
     if (tab === "all") return applications;
     return applications.filter((a) => a.status === tab);
   }, [applications, tab]);
+
+  const { pagedItems: pagedApps, paginationProps } = usePagination(filtered);
 
   async function handleSimulatePay(outcome) {
     if (!payApp) return;
@@ -188,7 +191,7 @@ export default function CustomerApplicationsPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">My Applications</h1>
         <p className="text-xs text-[#64748b] mt-1">
@@ -249,7 +252,7 @@ export default function CustomerApplicationsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((a) => {
+                pagedApps.map((a) => {
                   const st = getApplicationStatusMeta(a.status);
                   const isPaid = a.payment_status === "success";
                   return (
@@ -338,6 +341,8 @@ export default function CustomerApplicationsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* SIMULATED PAYMENT GATEWAY MODAL */}
       {payApp && (

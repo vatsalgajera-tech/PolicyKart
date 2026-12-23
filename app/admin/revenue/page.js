@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 export default function AdminAgentCommissionsPage() {
   const [data, setData] = useState(null);
@@ -15,9 +16,10 @@ export default function AdminAgentCommissionsPage() {
 
   const s = data?.summary || {};
   const totalTaxes = Number(s.totalGst || 0) + Number(s.totalTds || 0);
+  const { pagedItems: pagedCommissions, paginationProps } = usePagination(data?.commissions || []);
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">Agent Commissions</h1>
         <p className="text-xs text-[#64748b] mt-1">
@@ -82,7 +84,7 @@ export default function AdminAgentCommissionsPage() {
                   </td>
                 </tr>
               ) : (
-                data.commissions.map((c) => (
+                pagedCommissions.map((c) => (
                   <tr key={c.application_id}>
                     <td>
                       <div className="font-semibold text-[#0f172a]">{c.policy_name}</div>
@@ -112,6 +114,8 @@ export default function AdminAgentCommissionsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
     </div>
   );
 }

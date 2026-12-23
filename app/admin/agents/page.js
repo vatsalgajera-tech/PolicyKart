@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 const STATUS_TABS = ["All", "Pending", "Approved", "Rejected", "Suspended"];
 
@@ -206,6 +207,8 @@ export default function AdminAgentsPage() {
     });
   }, [agents, activeTab, companyFilter, search]);
 
+  const { pagedItems: pagedAgents, paginationProps } = usePagination(filtered);
+
   async function updateAgent(agentId, payload) {
     setUpdating(true);
     try {
@@ -223,7 +226,7 @@ export default function AdminAgentsPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">Agent Verification</h1>
         <p className="text-xs text-[#64748b] mt-1">
@@ -319,7 +322,7 @@ export default function AdminAgentsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((a) => {
+                pagedAgents.map((a) => {
                   const totalComp = a.companies?.length || 0;
                   const approvedComp =
                     a.companies?.filter((c) => c.status === "approved").length || 0;
@@ -412,6 +415,8 @@ export default function AdminAgentsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* Agent Detail & Verification Modal */}
       {selected && (
@@ -968,11 +973,10 @@ export default function AdminAgentsPage() {
                     return (
                       <div
                         key={c.id}
-                        className={`rounded-[12px] border p-3.5 transition ${
-                          checked
-                            ? "border-[#0f766e] bg-[#f0fdfa]/50 ring-2 ring-[#0f766e]/15"
-                            : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
-                        }`}
+                        className={`rounded-[12px] border p-3.5 transition ${checked
+                          ? "border-[#0f766e] bg-[#f0fdfa]/50 ring-2 ring-[#0f766e]/15"
+                          : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
+                          }`}
                       >
                         <label className="flex items-start gap-2.5 cursor-pointer">
                           <input

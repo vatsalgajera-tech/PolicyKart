@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { normalizeCategoryType } from "@/lib/eligibility";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateOnly(val) {
   if (!val) return "—";
@@ -215,6 +216,8 @@ function CustomerClaimsContent() {
 
   const selectedCategory = normalizeCategoryType(selectedPolicy?.category_name);
 
+  const { pagedItems: pagedClaims, paginationProps } = usePagination(claims);
+
   async function handleFileUpload(e) {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
@@ -293,7 +296,7 @@ function CustomerClaimsContent() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">My Claims</h1>
@@ -394,7 +397,7 @@ function CustomerClaimsContent() {
                   </td>
                 </tr>
               ) : (
-                claims.map((c) => {
+                pagedClaims.map((c) => {
                   const st = CLAIM_STATUS_META[c.status] || CLAIM_STATUS_META.submitted;
                   return (
                     <tr key={c.id}>
@@ -443,6 +446,8 @@ function CustomerClaimsContent() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* APPLY FOR INSURANCE CLAIM MODAL */}
       {modalOpen && (

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getApplicationStatusMeta } from "@/lib/statuses";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateTime(val) {
   if (!val) return "—";
@@ -83,8 +84,10 @@ export default function AdminApplicationsPage() {
     });
   }, [applications, tab, search]);
 
+  const { pagedItems: pagedApps, paginationProps } = usePagination(filtered);
+
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">All Applications</h1>
@@ -153,7 +156,7 @@ export default function AdminApplicationsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((a) => {
+                pagedApps.map((a) => {
                   const st = getApplicationStatusMeta(a.status);
                   const isPaid = a.payment_status === "success";
                   return (
@@ -203,6 +206,8 @@ export default function AdminApplicationsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* VIEW MODAL */}
       {selected && (

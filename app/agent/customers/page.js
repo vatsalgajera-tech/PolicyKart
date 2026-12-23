@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { CUSTOMER_STATUS_META } from "@/lib/statuses";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 const EMPTY_FORM = {
   name: "",
@@ -90,6 +91,8 @@ export default function AgentCustomersPage() {
       );
     });
   }, [customers, search, statusFilter]);
+
+  const { pagedItems: pagedCustomers, paginationProps } = usePagination(filtered);
 
   function openAdd() {
     setEditingCustomer(null);
@@ -214,7 +217,7 @@ export default function AgentCustomersPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">My Customers</h1>
@@ -290,7 +293,7 @@ export default function AgentCustomersPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => {
+                pagedCustomers.map((c) => {
                   const req = c.requirements || {};
                   const types = Array.isArray(req.types) ? req.types : [];
                   return (
@@ -368,6 +371,8 @@ export default function AgentCustomersPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* Add / Edit Customer Modal */}
       {modalOpen && (

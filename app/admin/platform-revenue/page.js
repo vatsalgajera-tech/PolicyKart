@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 export default function AdminPlatformRevenuePage() {
   const [data, setData] = useState(null);
@@ -14,9 +15,10 @@ export default function AdminPlatformRevenuePage() {
   }, []);
 
   const s = data?.summary || {};
+  const { pagedItems: pagedRegPayments, paginationProps } = usePagination(data?.regPayments || []);
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">Platform Revenue</h1>
         <p className="text-xs text-[#64748b] mt-1">
@@ -74,7 +76,7 @@ export default function AdminPlatformRevenuePage() {
                       ₹{Number(s.totalPlatformCharges || 0).toLocaleString("en-IN")}
                     </td>
                   </tr>
-                  {(data?.regPayments || []).map((p) => (
+                  {pagedRegPayments.map((p) => (
                     <tr key={p.id}>
                       <td>Agent Registration Fee</td>
                       <td>
@@ -96,6 +98,8 @@ export default function AdminPlatformRevenuePage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
     </div>
   );
 }

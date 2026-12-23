@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 const TABS = ["All", "Pending", "Approved", "Rejected"];
 
@@ -69,6 +70,8 @@ export default function AdminCompanyRequestsPage() {
     });
   }, [requests, activeTab, search]);
 
+  const { pagedItems: pagedRequests, paginationProps } = usePagination(filtered);
+
   async function handleDecision(agentId, companyId, status, reason = null) {
     const key = `${agentId}-${companyId}`;
     setUpdatingKey(key);
@@ -93,7 +96,7 @@ export default function AdminCompanyRequestsPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">Agent Company Requests</h1>
@@ -160,7 +163,7 @@ export default function AdminCompanyRequestsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((r) => {
+                pagedRequests.map((r) => {
                   const key = `${r.agent_id}-${r.company_id}`;
                   const busy = updatingKey === key;
                   return (
@@ -241,6 +244,8 @@ export default function AdminCompanyRequestsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* Reject Reason Modal */}
       {rejectTarget && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateOnly(val) {
   if (!val) return "—";
@@ -63,8 +64,10 @@ export default function AgentEarningsPage() {
     });
   }, [commissions, payoutFilter, search]);
 
+  const { pagedItems: pagedCommissions, paginationProps } = usePagination(filtered);
+
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">Earnings &amp; Commissions</h1>
@@ -155,7 +158,7 @@ export default function AgentEarningsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => (
+                pagedCommissions.map((c) => (
                   <tr key={c.application_id}>
                     <td>
                       <div className="font-mono font-bold text-[#db2777]">{c.policy_number}</div>
@@ -209,6 +212,8 @@ export default function AgentEarningsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
     </div>
   );
 }

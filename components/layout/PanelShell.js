@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import LogoutButton from "@/components/ui/LogoutButton";
 import SidebarIcon from "@/components/layout/SidebarIcon";
-import Footer from "@/components/layout/Footer";
 
 const NAV_ITEMS = {
   admin: [
@@ -153,8 +152,7 @@ export default function PanelShell({ role, panelLabel, user, children }) {
         </aside>
 
         <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden flex flex-col pk-page-transition">
-          <div className="flex-1 p-3 sm:p-5 lg:p-6 min-w-0">{children}</div>
-          <Footer />
+          <div className="flex-1 min-h-full p-3 sm:p-5 lg:p-6 min-w-0 flex flex-col *:w-full">{children}</div>
         </main>
       </div>
     </div>

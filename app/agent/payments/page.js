@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import PaymentReceiptModal from "@/components/documents/PaymentReceiptModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateTime(val) {
   if (!val) return "—";
@@ -62,8 +63,10 @@ export default function AgentPaymentsPage() {
     });
   }, [payments, statusFilter, typeFilter, search]);
 
+  const { pagedItems: pagedPayments, paginationProps } = usePagination(filtered);
+
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">Payment History</h1>
@@ -154,7 +157,7 @@ export default function AgentPaymentsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((p) => {
+                pagedPayments.map((p) => {
                   const stCls =
                     p.status === "success"
                       ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
@@ -213,6 +216,8 @@ export default function AgentPaymentsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       <PaymentReceiptModal
         receipt={receiptModal}

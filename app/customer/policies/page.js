@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { normalizeCategoryType } from "@/lib/eligibility";
 import PolicyCertificateModal from "@/components/documents/PolicyCertificateModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateOnly(val) {
   if (!val) return "—";
@@ -34,6 +35,8 @@ export default function CustomerPoliciesPage() {
   const [detailTab, setDetailTab] = useState("Overview");
   const [certPol, setCertPol] = useState(null);
 
+  const { pagedItems: pagedPolicies, paginationProps } = usePagination(activePolicies, 10);
+
   useEffect(() => {
     let active = true;
     fetch("/api/v1/customer/policies")
@@ -51,7 +54,7 @@ export default function CustomerPoliciesPage() {
   }, []);
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">My Policies</h1>
         <p className="text-xs text-[#64748b] mt-1">
@@ -67,7 +70,7 @@ export default function CustomerPoliciesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {activePolicies.map((p) => {
+            {pagedPolicies.map((p) => {
               const cat = normalizeCategoryType(p.category_name);
               const validityEnd = getValidityEnd(p.valid_from || p.approved_at, p.term_months);
               return (
@@ -148,6 +151,8 @@ export default function CustomerPoliciesPage() {
             })}
         </div>
       )}
+
+      <Pagination {...paginationProps} />
 
       {/* POLICY DETAILS MODAL */}
       {detailPol && (

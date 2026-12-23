@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function CategoryIcon({ name }) {
   const n = (name || "").toLowerCase();
@@ -36,6 +37,8 @@ export default function AdminCategoriesPage() {
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
+
+  const { pagedItems: pagedCategories, paginationProps } = usePagination(categories, 10);
 
   async function loadCategories() {
     setLoading(true);
@@ -131,7 +134,7 @@ export default function AdminCategoriesPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       {/* Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -166,7 +169,7 @@ export default function AdminCategoriesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {categories.map((cat) => (
+          {pagedCategories.map((cat) => (
             <div key={cat.id} className="pk-card p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-start justify-between gap-3 mb-4">
@@ -244,6 +247,8 @@ export default function AdminCategoriesPage() {
           ))}
         </div>
       )}
+
+      <Pagination {...paginationProps} />
 
       {/* Add / Edit Modal */}
       {modalOpen && (

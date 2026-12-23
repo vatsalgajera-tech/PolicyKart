@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState([]);
@@ -33,8 +34,10 @@ export default function AdminCustomersPage() {
     );
   }, [customers, search]);
 
+  const { pagedItems: pagedCustomers, paginationProps } = usePagination(filtered);
+
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">Registered Customers</h1>
@@ -79,7 +82,7 @@ export default function AdminCustomersPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => (
+                pagedCustomers.map((c) => (
                   <tr key={c.id}>
                     <td>
                       <div className="font-semibold text-[#0f172a]">{c.name}</div>
@@ -124,6 +127,8 @@ export default function AdminCustomersPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {
         selected && (

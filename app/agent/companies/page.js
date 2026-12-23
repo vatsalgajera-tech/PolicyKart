@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 const TABS = ["All", "Approved", "Pending", "Rejected"];
 
@@ -69,6 +70,8 @@ export default function AgentCompaniesPage() {
     });
   }, [companies, activeTab, search]);
 
+  const { pagedItems: pagedCompanies, paginationProps } = usePagination(filtered, 10);
+
   async function handleRequestSubmit(e) {
     e.preventDefault();
     setReqError("");
@@ -93,7 +96,7 @@ export default function AgentCompaniesPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">Partner Companies</h1>
@@ -149,7 +152,7 @@ export default function AgentCompaniesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((c) => {
+          {pagedCompanies.map((c) => {
             const st = (c.partnership_status || "pending").toLowerCase();
             const badgeCls =
               st === "approved"
@@ -215,6 +218,8 @@ export default function AgentCompaniesPage() {
           })}
         </div>
       )}
+
+      <Pagination {...paginationProps} />
 
       {/* Request New Company Modal */}
       {reqOpen && (

@@ -56,7 +56,7 @@ export default function CompanyRegisterPage() {
           setCategories(d.categories.map((c) => c.name.replace(" Insurance", "")));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   function toggleType(t) {
@@ -446,7 +446,6 @@ export default function CompanyRegisterPage() {
           </form>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

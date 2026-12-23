@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatTerm(months) {
   const m = Number(months || 12);
@@ -88,6 +89,8 @@ export default function AdminPoliciesPage() {
       return true;
     });
   }, [policies, companyFilter, categoryFilter, statusFilter]);
+
+  const { pagedItems: pagedPolicies, paginationProps } = usePagination(filtered);
 
   function openAdd() {
     setEditingId(null);
@@ -191,7 +194,7 @@ export default function AdminPoliciesPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">Insurance Policies</h1>
         <p className="text-xs text-[#64748b] mt-1">
@@ -298,7 +301,7 @@ export default function AdminPoliciesPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((p) => {
+                pagedPolicies.map((p) => {
                   const rules = p.eligibility_rules || {};
                   const isActive = p.status === "active";
                   return (
@@ -391,6 +394,8 @@ export default function AdminPoliciesPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* View Policy Detail Modal */}
       {viewPolicy && (

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 const TABS = ["All", "Active", "Deactivated", "Pending"];
 const INSURANCE_TYPE_OPTIONS = [
@@ -141,6 +142,8 @@ export default function AdminCompaniesPage() {
       );
     });
   }, [companies, activeTab, typeFilter, search]);
+
+  const { pagedItems: pagedCompanies, paginationProps } = usePagination(filtered);
 
   function openAdd() {
     setEditingId(null);
@@ -369,7 +372,7 @@ export default function AdminCompaniesPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div>
         <h1 className="text-xl font-bold text-[#0f172a]">Company Verification</h1>
         <p className="text-xs text-[#64748b] mt-1">
@@ -473,7 +476,7 @@ export default function AdminCompaniesPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => {
+                pagedCompanies.map((c) => {
                   const types = Array.isArray(c.insurance_types)
                     ? c.insurance_types.join(", ")
                     : "—";
@@ -573,6 +576,8 @@ export default function AdminCompaniesPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* View Company Modal */}
       {viewData && (

@@ -5,6 +5,7 @@ import { getApplicationStatusMeta } from "@/lib/statuses";
 import { normalizeCategoryType } from "@/lib/eligibility";
 import ApplicationPdfModal from "@/components/documents/ApplicationPdfModal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function formatDateTime(val) {
   if (!val) return "—";
@@ -77,6 +78,8 @@ export default function AgentApplicationsPage() {
       );
     });
   }, [applications, tab, search]);
+
+  const { pagedItems: pagedApps, paginationProps } = usePagination(filtered);
 
   async function handleDocVerify(docId, status) {
     setDocBusyId(docId);
@@ -185,7 +188,7 @@ export default function AgentApplicationsPage() {
   }
 
   return (
-    <div className="max-w-[1520px] mx-auto space-y-5">
+    <div className="max-w-[1520px] mx-auto space-y-5 flex-1 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#0f172a]">Customer Applications</h1>
@@ -256,7 +259,7 @@ export default function AgentApplicationsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((a) => {
+                pagedApps.map((a) => {
                   const st = getApplicationStatusMeta(a.status);
                   const isPaid = a.payment_status === "success";
                   return (
@@ -323,6 +326,8 @@ export default function AgentApplicationsPage() {
           </table>
         </div>
       </div>
+
+      <Pagination {...paginationProps} />
 
       {/* AGENT REVIEW MODAL */}
       {selected && (

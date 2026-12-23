@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import PaymentReceiptModal from "@/components/documents/PaymentReceiptModal";
 import PolicyCertificateModal from "@/components/documents/PolicyCertificateModal";
 import ApplicationPdfModal from "@/components/documents/ApplicationPdfModal";
+import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 function toCsv(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return "";
@@ -125,6 +126,23 @@ export default function ReportsCenter({ title, subtitle }) {
     );
   }, [activeReport, reportSearch]);
 
+  const { pagedItems: pagedReportRows, paginationProps: reportPagination } = usePagination(
+    filteredReportRows,
+    10
+  );
+  const { pagedItems: pagedCertificates, paginationProps: certPagination } = usePagination(
+    data.certificates,
+    10
+  );
+  const { pagedItems: pagedDocuments, paginationProps: docPagination } = usePagination(
+    data.documents,
+    10
+  );
+  const { pagedItems: pagedReceipts, paginationProps: receiptPagination } = usePagination(
+    data.receipts,
+    10
+  );
+
   function handleDownloadAll() {
     for (const r of data.reports) {
       if (r.rows?.length > 0) {
@@ -223,7 +241,7 @@ export default function ReportsCenter({ title, subtitle }) {
             )}
           </div>
 
-          <div className="overflow-x-auto max-h-[420px]">
+          <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse pk-table">
               <thead>
                 <tr>
@@ -245,7 +263,7 @@ export default function ReportsCenter({ title, subtitle }) {
                     </td>
                   </tr>
                 ) : (
-                  filteredReportRows.map((row, idx) => (
+                  pagedReportRows.map((row, idx) => (
                     <tr key={row.id ?? row.application_id ?? row.app_id ?? row.claim_id ?? idx}>
                       {reportColumns.map((col) => {
                         const val = row[col];
@@ -284,6 +302,10 @@ export default function ReportsCenter({ title, subtitle }) {
         </div>
       )}
 
+      {!loading && data.reports.length > 0 && (
+        <Pagination {...reportPagination} stickBottom={false} />
+      )}
+
       {/* Policy Certificates & Application PDFs (when available) */}
       {data.certificates.length > 0 && (
         <div className="pk-card overflow-hidden">
@@ -305,7 +327,7 @@ export default function ReportsCenter({ title, subtitle }) {
                 </tr>
               </thead>
               <tbody className="text-xs">
-                {data.certificates.map((c) => (
+                {pagedCertificates.map((c) => (
                   <tr key={c.application_id}>
                     <td>
                       <div className="font-bold text-[#0f172a] font-mono">APP-{c.application_id}</div>
@@ -363,6 +385,10 @@ export default function ReportsCenter({ title, subtitle }) {
         </div>
       )}
 
+      {data.certificates.length > 0 && (
+        <Pagination {...certPagination} stickBottom={false} />
+      )}
+
       {/* Role-Eligible Uploaded Documents (Stored in DB) */}
       <div className="pk-card overflow-hidden">
         <div className="px-5 py-4 border-b border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2">
@@ -396,7 +422,7 @@ export default function ReportsCenter({ title, subtitle }) {
                   </td>
                 </tr>
               ) : (
-                data.documents.map((d) => {
+                pagedDocuments.map((d) => {
                   const docUrl = d.file_path?.startsWith("/api/v1/documents/")
                     ? d.file_path
                     : `/api/v1/documents/${d.id}`;
@@ -447,6 +473,8 @@ export default function ReportsCenter({ title, subtitle }) {
         </div>
       </div>
 
+      <Pagination {...docPagination} stickBottom={false} />
+
       {/* Payment Receipts (Printable PDF) */}
       <div className="pk-card overflow-hidden">
         <div className="px-5 py-4 border-b border-[#e2e8f0]">
@@ -476,7 +504,7 @@ export default function ReportsCenter({ title, subtitle }) {
                   </td>
                 </tr>
               ) : (
-                data.receipts.map((r) => (
+                pagedReceipts.map((r) => (
                   <tr key={r.id}>
                     <td>
                       <div className="font-mono font-bold text-[#db2777]">{r.receipt_no}</div>
@@ -512,6 +540,8 @@ export default function ReportsCenter({ title, subtitle }) {
           </table>
         </div>
       </div>
+
+      <Pagination {...receiptPagination} stickBottom={false} />
 
       <PaymentReceiptModal
         receipt={receiptModal}
