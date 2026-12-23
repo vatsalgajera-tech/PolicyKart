@@ -2,6 +2,7 @@
 
 import EmailActionModal from "@/components/ui/EmailActionModal";
 
+// Method called from Login page
 export default function ResetPasswordModal({ open, onClose }) {
   async function handleSubmitEmail(email) {
     const res = await fetch("/api/v1/auth/forgot-password", {
