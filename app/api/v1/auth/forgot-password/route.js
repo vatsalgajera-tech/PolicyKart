@@ -63,8 +63,8 @@ export async function POST(request) {
 
   const secret = nanoid(20);
   const tokenHash = await hashPassword(secret);
-  const token = `${user.id}.${secret}`;
-  const resetUrl = `${getBaseUrl(request)}/reset-password/${token}`;
+  // const token = `${user.id}.${secret}`;
+  const resetUrl = `${getBaseUrl(request)}/reset-password/${secret}`;
 
   await query(
     `UPDATE users

@@ -5,35 +5,33 @@ import { logEvent } from "@/lib/tracking";
 import { resetPasswordSchema } from "@/lib/validators/auth";
 import { parseWithSchema } from "@/lib/validators/parse";
 
-function parseCompositeToken(rawToken) {
-  const parts = String(rawToken || "").trim().split(".");
-  if (parts.length !== 2) return null;
-  const [idPart, secret] = parts;
-  if (!/^\d+$/.test(idPart) || secret.length !== 20) return null;
-  const userId = Number(idPart);
-  if (!Number.isSafeInteger(userId) || userId <= 0) return null;
-  return { userId, secret };
-}
+const RESET_TOKEN_RE = /^[A-Za-z0-9_-]{20}$/;
 
 async function findAuthorizedUserByToken(rawToken) {
-  const parsedToken = parseCompositeToken(rawToken);
-  if (!parsedToken) {
+  const secret = String(rawToken || "").trim();
+  if (!RESET_TOKEN_RE.test(secret)) {
     return { error: fail("This reset link is invalid or has expired.", 400) };
   }
 
   const { rows } = await query(
     `SELECT id, role, name, email, agent_status, reset_token_hash
        FROM users
-      WHERE id = $1
-        AND reset_token_hash IS NOT NULL
+      WHERE reset_token_hash IS NOT NULL
         AND reset_expires_at > NOW()
         AND deleted_at IS NULL
-      LIMIT 1`,
-    [parsedToken.userId]
+      ORDER BY reset_expires_at DESC`
   );
 
-  const user = rows[0];
-  if (!user || !(await verifyPassword(parsedToken.secret, user.reset_token_hash))) {
+  let user = null;
+  // verifying URL Link with DB stored hashed Token
+  for (const candidate of rows) {
+    if (await verifyPassword(secret, candidate.reset_token_hash)) {
+      user = candidate;
+      break;
+    }
+  }
+
+  if (!user) {
     return { error: fail("This reset link is invalid or has expired.", 400) };
   }
 
