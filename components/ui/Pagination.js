@@ -88,8 +88,8 @@ export default function Pagination({
               onClick={() => onPageChange(item)}
               aria-current={item === page ? "page" : undefined}
               className={`min-w-[30px] h-[30px] px-2 rounded-[7px] border font-semibold tabular-nums transition cursor-pointer ${item === page
-                  ? "bg-[#0f766e] text-white border-[#0f766e] shadow-sm"
-                  : "bg-white text-[#334155] border-[#e2e8f0] hover:bg-[#f0fdfa] hover:text-[#0f766e] hover:border-[#99f6e4]"
+                ? "bg-[#0f766e] text-white border-[#0f766e] shadow-sm"
+                : "bg-white text-[#334155] border-[#e2e8f0] hover:bg-[#f0fdfa] hover:text-[#0f766e] hover:border-[#99f6e4]"
                 }`}
             >
               {item}
