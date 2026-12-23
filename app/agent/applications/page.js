@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getApplicationStatusMeta } from "@/lib/statuses";
+import { normalizeCategoryType } from "@/lib/eligibility";
 import ApplicationPdfModal from "@/components/documents/ApplicationPdfModal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 
@@ -326,7 +327,7 @@ export default function AgentApplicationsPage() {
       {/* AGENT REVIEW MODAL */}
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-3xl pk-modal flex flex-col overflow-hidden">
+          <div className="bg-white w-full max-w-4xl pk-modal flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] bg-[#f8fafc]">
               <div>
                 <h2 className="text-base font-bold text-[#0f172a]">
@@ -374,17 +375,182 @@ export default function AgentApplicationsPage() {
                 </div>
               </div>
 
-              <div>
-                <h3 className="font-bold text-[#0f172a] text-sm mb-2">Proposal Summary</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border border-[#e2e8f0] rounded-[10px] p-3.5">
-                  <div><span className="text-[#64748b]">Name:</span> <strong>{selected.form_data?.firstName} {selected.form_data?.lastName}</strong></div>
-                  <div><span className="text-[#64748b]">PAN:</span> <strong>{selected.form_data?.pan || "—"}</strong></div>
-                  <div><span className="text-[#64748b]">Aadhaar:</span> <strong>{selected.form_data?.aadhaar || "—"}</strong></div>
-                  <div><span className="text-[#64748b]">Income:</span> <strong>₹{Number(selected.form_data?.annualIncome || 0).toLocaleString("en-IN")}</strong></div>
-                  <div><span className="text-[#64748b]">Nominee:</span> <strong>{selected.form_data?.nomineeName || "—"}</strong></div>
-                  <div><span className="text-[#64748b]">City:</span> <strong>{selected.form_data?.city || "—"}</strong></div>
-                </div>
-              </div>
+              {(() => {
+                const f = selected.form_data || {};
+                const cat = normalizeCategoryType(selected.category_name);
+                const fullName =
+                  [f.title, f.firstName, f.middleName, f.lastName].filter(Boolean).join(" ") ||
+                  selected.customer_name ||
+                  "—";
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-bold text-[#0f172a] text-sm">
+                        Full Customer Application Details
+                      </h3>
+                      <span className="text-[11px] text-[#64748b]">
+                        Category: <strong className="text-[#0f766e]">{cat}</strong> • UIN:{" "}
+                        <strong className="font-mono">{selected.policy_uin || "—"}</strong>
+                      </span>
+                    </div>
+
+                    {/* 1. Personal Details */}
+                    <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                        1. Personal Details
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div><span className="text-[#64748b]">Full Name:</span> <strong>{fullName}</strong></div>
+                        <div><span className="text-[#64748b]">Father/Spouse:</span> <strong>{f.fatherOrSpouseName || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Customer Code:</span> <strong className="font-mono">{selected.customer_code || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">DOB / Age:</span> <strong>{f.dob || "—"} {f.age ? `(${f.age} yrs)` : ""}</strong></div>
+                        <div><span className="text-[#64748b]">Gender / Marital:</span> <strong>{f.gender || "—"} • {f.maritalStatus || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Nationality / Status:</span> <strong>{f.nationality || "—"} • {f.residentialStatus || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Education:</span> <strong>{f.education || "—"}</strong></div>
+                      </div>
+                    </div>
+
+                    {/* 2. Contact & Address */}
+                    <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                        2. Contact &amp; Address Details
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div><span className="text-[#64748b]">Mobile:</span> <strong>{f.mobile || selected.customer_mobile || "—"}</strong></div>
+                        <div className="sm:col-span-2"><span className="text-[#64748b]">Email:</span> <strong className="break-all">{f.email || selected.customer_email || "—"}</strong></div>
+                        <div className="sm:col-span-2"><span className="text-[#64748b]">Address:</span> <strong>{f.address || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">PIN Code:</span> <strong className="font-mono">{f.pinCode || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">City / District:</span> <strong>{[f.city, f.district].filter(Boolean).join(", ") || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">State:</span> <strong>{f.state || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Permanent Same:</span> <strong>{f.permanentSame === false ? "No" : "Yes"}</strong></div>
+                      </div>
+                    </div>
+
+                    {/* 3. KYC, Occupation & Income */}
+                    <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                        3. KYC, Occupation &amp; Income
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div><span className="text-[#64748b]">PAN:</span> <strong className="font-mono">{f.pan || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Aadhaar:</span> <strong className="font-mono">{f.aadhaar || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Passport / Voter ID:</span> <strong>{f.passport || "—"} / {f.voterId || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">ID Proof Type:</span> <strong>{f.idProofType || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Address Proof Type:</span> <strong>{f.addressProofType || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Occupation:</span> <strong>{f.occupationType || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Employer / Business:</span> <strong>{f.employerName || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Designation:</span> <strong>{f.designation || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Annual Income:</span> <strong>{f.annualIncome ? `₹${Number(f.annualIncome).toLocaleString("en-IN")}` : "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Income Source:</span> <strong>{f.sourceOfIncome || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Income Proof:</span> <strong>{f.incomeProofType || "—"}</strong></div>
+                      </div>
+                    </div>
+
+                    {/* 4. Bank & Nominee Details */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                          4. Bank Details
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div><span className="text-[#64748b]">Account Holder:</span> <strong>{f.accountHolderName || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Bank / Branch:</span> <strong>{[f.bankName, f.branch].filter(Boolean).join(" • ") || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Account No:</span> <strong className="font-mono">{f.accountNumber || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">IFSC Code:</span> <strong className="font-mono">{f.ifscCode || "—"}</strong></div>
+                          <div className="sm:col-span-2"><span className="text-[#64748b]">UPI ID:</span> <strong>{f.upiId || "—"}</strong></div>
+                        </div>
+                      </div>
+
+                      <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                          5. Nominee Details
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div><span className="text-[#64748b]">Nominee:</span> <strong>{f.nomineeName || "—"} ({f.nomineeRelation || "—"})</strong></div>
+                          <div><span className="text-[#64748b]">DOB / Gender:</span> <strong>{f.nomineeDob || "—"} • {f.nomineeGender || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Mobile / Share:</span> <strong>{f.nomineeMobile || "—"} ({f.sharePercent || "100"}%)</strong></div>
+                          <div><span className="text-[#64748b]">Appointee:</span> <strong>{f.appointeeName ? `${f.appointeeName} (${f.appointeeRelation || "—"})` : "—"}</strong></div>
+                          <div className="sm:col-span-2"><span className="text-[#64748b]">Nominee Address:</span> <strong>{f.nomineeAddress || "—"}</strong></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 5. Category-Specific Details */}
+                    {cat === "Health" && f.health && (
+                      <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5 bg-[#f8fafc]/60">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                          6. Health Insurance Specifics
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div><span className="text-[#64748b]">Plan Type:</span> <strong>{f.health.planType || "—"} ({f.health.membersCount || 1} member)</strong></div>
+                          <div><span className="text-[#64748b]">Members:</span> <strong>{f.health.memberNames || "—"} ({f.health.memberRelations || "—"})</strong></div>
+                          <div><span className="text-[#64748b]">Member DOBs:</span> <strong>{f.health.memberDobs || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Preferred Hospital:</span> <strong>{f.health.preferredHospital || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Height / Weight / Blood:</span> <strong>{f.health.heightCm || "—"} cm / {f.health.weightKg || "—"} kg / {f.health.bloodGroup || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Pre-existing Disease:</span> <strong>{f.health.ped || "None"}</strong></div>
+                          <div><span className="text-[#64748b]">Disease Details:</span> <strong>{f.health.diseaseDetails || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Current Medicines:</span> <strong>{f.health.currentMedicines || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Past Surgeries:</span> <strong>{f.health.pastSurgeries || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Hospitalized (4 yrs):</span> <strong>{f.health.hospitalizedLast4Yrs || "No"}</strong></div>
+                          <div><span className="text-[#64748b]">Smoking / Alcohol:</span> <strong>{f.health.smoking || "No"}</strong></div>
+                          <div><span className="text-[#64748b]">Family History:</span> <strong>{f.health.familyMedicalHistory || "—"}</strong></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {cat === "Vehicle" && f.vehicle && (
+                      <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5 bg-[#f8fafc]/60">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                          6. Vehicle Insurance Specifics
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div><span className="text-[#64748b]">Vehicle Type:</span> <strong>{f.vehicle.vehicleType || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Make &amp; Model:</span> <strong>{f.vehicle.makeModel || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Reg Number:</span> <strong className="font-mono">{f.vehicle.regNumber || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Mfg Year / Fuel:</span> <strong>{f.vehicle.mfgYear || "—"} • {f.vehicle.fuelType || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Engine No:</span> <strong className="font-mono">{f.vehicle.engineNumber || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Chassis No:</span> <strong className="font-mono">{f.vehicle.chassisNumber || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Previous Insurer:</span> <strong>{f.vehicle.previousInsurer || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Previous NCB:</span> <strong>{f.vehicle.ncbPercent || "—"}</strong></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {cat === "Life" && f.life && (
+                      <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5 bg-[#f8fafc]/60">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                          6. Life Insurance Specifics
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div><span className="text-[#64748b]">Occupation:</span> <strong>{f.life.occupation || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Smoker / Tobacco:</span> <strong>{f.life.isSmoker || "No"}</strong></div>
+                          <div><span className="text-[#64748b]">Cover Option:</span> <strong>{f.life.coverOption || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Payout Mode:</span> <strong>{f.life.payoutMode || "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Existing Life Cover:</span> <strong>{f.life.existingLifeCover ? `₹${Number(f.life.existingLifeCover).toLocaleString("en-IN")}` : "—"}</strong></div>
+                          <div><span className="text-[#64748b]">Family Longevity:</span> <strong>{f.life.familyLongevity || "—"}</strong></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 6. Policy Preferences & E-Sign */}
+                    <div className="border border-[#e2e8f0] rounded-[10px] p-4 space-y-2.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#0f766e]">
+                        Policy Preferences &amp; E-Sign Declaration
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div><span className="text-[#64748b]">Term / Frequency:</span> <strong className="capitalize">{selected.term_months || 12} Months • {selected.payment_frequency || f.paymentFrequency || "Yearly"}</strong></div>
+                        <div><span className="text-[#64748b]">Start Date:</span> <strong>{f.policyStartDate || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Riders / Add-ons:</span> <strong>{f.riders || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Existing Policy:</span> <strong>{f.existingPolicy || "No"} {f.previousInsurer ? `(${f.previousInsurer})` : ""}</strong></div>
+                        <div><span className="text-[#64748b]">Previous Policy No:</span> <strong>{f.previousPolicyNumber || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">Declarations:</span> <strong>{f.declTruth && f.declTerms && f.declDpdp ? "All Accepted ✓" : "Incomplete"}</strong></div>
+                        <div><span className="text-[#64748b]">E-Sign Name:</span> <strong>{f.eSignName || "—"}</strong></div>
+                        <div><span className="text-[#64748b]">E-Sign Date / Place:</span> <strong>{f.eSignDate || "—"} • {f.eSignPlace || "—"}</strong></div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <h3 className="font-bold text-[#0f172a] text-sm mb-2">Uploaded Documents &amp; Verification</h3>
@@ -505,7 +671,7 @@ export default function AgentApplicationsPage() {
                   <h3 className="font-bold text-[#0f172a] text-sm">Query &amp; Clarification Tracking</h3>
                   <div className="space-y-2">
                     {selected.queries.map((q) => (
-                      <div key={q.id} className="border border-[#e2e8f0] rounded-[8px] p-2.5 bg-white flex items-center justify-between gap-2">
+                      <div key={q.id} className="border border-[#e2e8f0] rounded-[8px] p-2.5 bg-white flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold mr-2 ${q.sender_role === "agent"
                             ? "bg-[#fee2e2] text-[#b91c1c]"

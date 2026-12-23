@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { query, withTransaction } from "@/lib/db";
 import { logEvent } from "@/lib/tracking";
 import { setAuthCookie, signToken } from "@/lib/auth";
+import { normalizeCategoryType } from "@/lib/eligibility";
 import { linkSetPasswordSchema, linkSignInSchema } from "@/lib/validators/auth";
 import { saveProposalDraftSchema } from "@/lib/validators/application";
 import { parseWithSchema } from "@/lib/validators/parse";
@@ -179,18 +180,41 @@ export async function POST(req, { params }) {
     if (!parsedDraft.success) {
       return NextResponse.json({ message: parsedDraft.message }, { status: 400 });
     }
-    const { policyIds, formData, documents, paymentFrequency } = parsedDraft.data;
+    const { policyIds, formData, documents, paymentFrequency, continueToStep3 } = parsedDraft.data;
 
     const validPolRes = await query(
-      `SELECT p.id, p.coverage, p.premium, p.term_months, p.product_details
+      `SELECT p.id, p.coverage, p.premium, p.term_months, p.product_details, cat.name AS category_name
        FROM shared_link_policies slp
        JOIN policies p ON p.id = slp.policy_id
+       JOIN categories cat ON cat.id = p.category_id
        WHERE slp.shared_link_id = $1 AND p.id = ANY($2::bigint[])`,
       [link.id, policyIds]
     );
 
     if (validPolRes.rows.length === 0) {
       return NextResponse.json({ message: "Selected policies are not valid for this link." }, { status: 400 });
+    }
+
+    if (continueToStep3) {
+      const uploadedTypes = new Set(
+        documents
+          .filter((d) => d && (d.documentId || d.filePath) && d.documentType)
+          .map((d) => String(d.documentType))
+      );
+      const requiredDocs = ["Photo", "Signature", "ID Proof", "Address Proof", "Cancelled Cheque"];
+      const hasVehicle = validPolRes.rows.some(
+        (p) => normalizeCategoryType(p.category_name) === "Vehicle"
+      );
+      if (hasVehicle) {
+        requiredDocs.push("RC Book", "Driving License", "Vehicle 4-Side Photos");
+      }
+      const missingDocs = requiredDocs.filter((doc) => !uploadedTypes.has(doc));
+      if (missingDocs.length > 0) {
+        return NextResponse.json(
+          { message: `Please upload all mandatory documents: ${missingDocs.join(", ")}.` },
+          { status: 400 }
+        );
+      }
     }
 
     const createdApps = await withTransaction(async (client) => {

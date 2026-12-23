@@ -55,7 +55,7 @@ export default function PanelShell({ role, panelLabel, user, children }) {
   const navItems = NAV_ITEMS[role] || [];
 
   return (
-    <div className="pk-shell h-screen overflow-hidden bg-gray-50 flex flex-col">
+    <div className="pk-shell h-screen h-dvh overflow-hidden bg-gray-50 flex flex-col">
       <header className="pk-topbar shrink-0 z-30 flex justify-between items-center gap-2 bg-white/95 backdrop-blur-sm shadow-sm border-b border-[#e2e8f0] px-3 sm:px-6 py-2.5 sm:py-3">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <button

@@ -196,7 +196,7 @@ export default function CompanyRegisterPage() {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
-        <div className="w-full max-w-[1040px] pk-card p-6 sm:p-8">
+        <div className="w-full max-w-[1040px] pk-card p-5 sm:p-8">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold text-[#0f172a]">

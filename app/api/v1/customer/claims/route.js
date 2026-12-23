@@ -48,7 +48,7 @@ export async function GET() {
     if (claimIds.length > 0) {
       const [docsRes, trackRes, queriesRes] = await Promise.all([
         query(
-          `SELECT id, claim_id, document_type, file_path, file_name, status
+          `SELECT id, claim_id, document_type, file_path, file_name, mime_type, file_size, status, remarks, created_at
            FROM documents
            WHERE claim_id = ANY($1::bigint[]) AND deleted_at IS NULL
            ORDER BY id ASC`,
@@ -239,18 +239,20 @@ export async function PATCH(req) {
         return NextResponse.json({ message: parsedReply.message }, { status: 400 });
       }
       const { message: msg, documentIds } = parsedReply.data;
+      const queryMessage =
+        msg || `Uploaded ${documentIds.length} supporting document(s) in response to advisor query.`;
 
       await withTransaction(async (client) => {
         await client.query(
           `INSERT INTO queries (claim_id, sender_user_id, message, created_by)
            VALUES ($1, $2, $3, $2)`,
-          [claim.id, customer.id, msg]
+          [claim.id, customer.id, queryMessage]
         );
         if (documentIds.length > 0) {
           await client.query(
             `UPDATE documents
-             SET claim_id = $1, application_id = $2, updated_at = NOW(), updated_by = $3
-             WHERE id = ANY($4::bigint[]) AND owner_user_id = $3`,
+             SET claim_id = $1, application_id = $2, status = 'pending', updated_at = NOW(), updated_by = $3
+             WHERE id = ANY($4::bigint[]) AND owner_user_id = $3 AND deleted_at IS NULL`,
             [claim.id, claim.application_id, customer.id, documentIds]
           );
         }
@@ -273,7 +275,10 @@ export async function PATCH(req) {
         claimId: claim.id,
         fromStatus: "query",
         toStatus: "pending",
-        remarks: `Customer replied to query: ${msg}`,
+        remarks:
+          documentIds.length > 0
+            ? `Customer replied (${documentIds.length} document(s) attached): ${queryMessage}`
+            : `Customer replied to query: ${queryMessage}`,
       });
 
       return NextResponse.json({ ok: true });

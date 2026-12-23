@@ -155,6 +155,7 @@ export default function CustomerPolicyLinkPage() {
         formData,
         documents,
         paymentFrequency,
+        continueToStep3,
       }),
     });
     const data = await res.json();
@@ -392,18 +393,16 @@ export default function CustomerPolicyLinkPage() {
                 onClick={() => {
                   if (!isDisabled) setStep(s.num);
                 }}
-                className={`pk-step flex items-center gap-2.5 text-left transition ${
-                  isDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
-                } ${active ? "active" : completed ? "completed" : ""}`}
+                className={`pk-step flex items-center gap-2.5 text-left transition ${isDisabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+                  } ${active ? "active" : completed ? "completed" : ""}`}
               >
                 <span
-                  className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
-                    active
+                  className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${active
                       ? "bg-[#0f766e] text-white"
                       : completed
                         ? "bg-[#10b981] text-white"
                         : "bg-[#e2e8f0] text-[#475569]"
-                  }`}
+                    }`}
                 >
                   {completed && !active ? "✓" : s.num}
                 </span>
@@ -430,11 +429,10 @@ export default function CustomerPolicyLinkPage() {
                     <button
                       type="button"
                       onClick={() => setCategoryFilter("All")}
-                      className={`px-2.5 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-                        categoryFilter === "All"
+                      className={`px-2.5 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${categoryFilter === "All"
                           ? "bg-[#0f766e] text-white"
                           : "text-[#475569] hover:bg-[#f8fafc]"
-                      }`}
+                        }`}
                     >
                       All
                     </button>
@@ -443,11 +441,10 @@ export default function CustomerPolicyLinkPage() {
                         key={cat}
                         type="button"
                         onClick={() => setCategoryFilter(cat)}
-                        className={`px-2.5 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${
-                          categoryFilter === cat
+                        className={`px-2.5 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${categoryFilter === cat
                             ? "bg-[#0f766e] text-white"
                             : "text-[#475569] hover:bg-[#f8fafc]"
-                        }`}
+                          }`}
                       >
                         {cat}
                       </button>
@@ -488,9 +485,8 @@ export default function CustomerPolicyLinkPage() {
                 return (
                   <div
                     key={p.id}
-                    className={`pk-card pk-policy-card p-5 flex flex-col justify-between gap-4 bg-white ${
-                      selected ? "selected" : ""
-                    }`}
+                    className={`pk-card pk-policy-card p-5 flex flex-col justify-between gap-4 bg-white ${selected ? "selected" : ""
+                      }`}
                   >
                     <div className="space-y-3">
                       {/* Card Top Row */}
@@ -719,7 +715,7 @@ export default function CustomerPolicyLinkPage() {
         {/* ACCOUNT FOUND — SIGN IN MODAL (Existing Customer) */}
         {signInModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-            <form onSubmit={handleExistingSignIn} className="bg-white w-full max-w-md pk-modal p-6 space-y-4">
+            <form onSubmit={handleExistingSignIn} className="bg-white w-full max-w-md pk-modal overflow-y-auto p-5 sm:p-6 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-base font-bold text-[#0f172a]">
                   Account Found — Sign In
@@ -795,15 +791,15 @@ export default function CustomerPolicyLinkPage() {
               </button>
             </div>
 
-            <div className="overflow-auto flex-1 p-5">
+            <div className="overflow-auto flex-1 p-3 sm:p-5">
               <div className="border border-[#e2e8f0] rounded-[12px] overflow-x-auto">
                 <table
                   className="w-full table-fixed border-collapse text-left text-xs leading-relaxed"
-                  style={{ minWidth: `${180 + comparePolicies.length * 280}px` }}
+                  style={{ minWidth: `${130 + comparePolicies.length * 250}px` }}
                 >
                   <thead>
                     <tr className="bg-[#f0fdfa]">
-                      <th className="sticky left-0 z-10 p-3.5 border-b border-r border-[#e2e8f0] w-[180px] text-[11px] font-bold uppercase tracking-wider text-[#475569] bg-[#f8fafc] align-top">
+                      <th className="sticky left-0 z-10 p-3 sm:p-3.5 border-b border-r border-[#e2e8f0] w-[130px] sm:w-[180px] text-[11px] font-bold uppercase tracking-wider text-[#475569] bg-[#f8fafc] align-top">
                         Feature
                       </th>
                       {comparePolicies.map((p) => (
@@ -1010,7 +1006,7 @@ export default function CustomerPolicyLinkPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
+            <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
               <button
                 type="button"
                 onClick={() => setCompareOpen(false)}
@@ -1128,7 +1124,7 @@ export default function CustomerPolicyLinkPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
+            <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
               <button
                 type="button"
                 onClick={() => setDetailPolicy(null)}

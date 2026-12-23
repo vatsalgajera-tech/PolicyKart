@@ -72,7 +72,7 @@ export default function CustomerPoliciesPage() {
               const validityEnd = getValidityEnd(p.valid_from || p.approved_at, p.term_months);
               return (
                 <div key={p.application_id} className="pk-card p-5 space-y-4">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                     <div>
                       <span className="inline-block px-2.5 py-0.5 rounded bg-[#d1fae5] text-[#065f46] text-[11px] font-bold">
                         {cat}
@@ -88,7 +88,7 @@ export default function CustomerPoliciesPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3 bg-[#f8fafc] border border-[#f1f5f9] rounded-[10px] p-3.5 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#f8fafc] border border-[#f1f5f9] rounded-[10px] p-3.5 text-xs">
                     <div>
                       <div className="text-[#64748b]">Coverage</div>
                       <div className="font-bold text-[#0f172a] mt-0.5">

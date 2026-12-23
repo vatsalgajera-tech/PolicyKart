@@ -39,7 +39,7 @@ export async function GET() {
     if (claimIds.length > 0) {
       const [docsRes, trackRes, queriesRes] = await Promise.all([
         query(
-          `SELECT id, claim_id, document_type, file_path, file_name, mime_type, status
+          `SELECT id, claim_id, document_type, file_path, file_name, mime_type, file_size, status, remarks, created_at
            FROM documents
            WHERE claim_id = ANY($1::bigint[]) AND deleted_at IS NULL
            ORDER BY id ASC`,

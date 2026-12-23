@@ -84,7 +84,7 @@ export default function LoginPage() {
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-10">
         <div className="w-full max-w-[1260px] grid grid-cols-1 md:grid-cols-5 gap-6 items-stretch">
           {/* Left Card: Sign In */}
-          <div className="md:col-span-2 bg-white rounded-2xl shadow-lg shadow-slate-200/70 border border-slate-100 p-8 sm:p-10 flex flex-col justify-between">
+          <div className="md:col-span-2 bg-white rounded-2xl shadow-lg shadow-slate-200/70 border border-slate-100 p-5 sm:p-8 lg:p-10 flex flex-col justify-between">
             <div>
               <div className="inline-flex items-center gap-1.5 bg-[#ecfdf5] text-[#0d7c66] border border-[#d1fae5] rounded-md px-2.5 py-1 text-[11px] font-medium">
                 <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -231,7 +231,7 @@ export default function LoginPage() {
               </form>
             </div>
 
-            <div className="border-t border-slate-100 mt-6 pt-4 flex items-center justify-between gap-2">
+            <div className="border-t border-slate-100 mt-6 pt-4 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-slate-500">Licensed Insurance Advisor?</span>
               <a
                 href="/register"
@@ -247,7 +247,7 @@ export default function LoginPage() {
 
           {/* Right Card: Hero Panel */}
           <div
-            className="md:col-span-3 rounded-[14px] p-9 sm:p-11 text-white flex flex-col justify-between shadow-xl relative overflow-hidden"
+            className="md:col-span-3 rounded-[14px] p-6 sm:p-9 lg:p-11 text-white flex flex-col justify-between shadow-xl relative overflow-hidden"
             style={{
               backgroundImage:
                 "radial-gradient(circle at 92% 8%, rgba(45, 212, 191, 0.25) 0%, transparent 45%), linear-gradient(145deg, #0f172a 0%, #0f4c46 58%, #0f766e 100%)",

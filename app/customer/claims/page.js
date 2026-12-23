@@ -67,6 +67,7 @@ function CustomerClaimsContent() {
 
   const [replyText, setReplyText] = useState("");
   const [replying, setReplying] = useState(false);
+  const [replyDocType, setReplyDocType] = useState("Claim Query Supporting Document");
   const [replyDocs, setReplyDocs] = useState([]);
   const [replyUploading, setReplyUploading] = useState(false);
   const [replyError, setReplyError] = useState("");
@@ -77,29 +78,42 @@ function CustomerClaimsContent() {
     setReplyUploading(true);
     setReplyError("");
     try {
+      const label = replyDocType.trim() || "Claim Query Supporting Document";
       for (const f of files) {
         const fd = new FormData();
         fd.append("file", f);
-        fd.append("documentType", "Claim Query Supporting Document");
+        fd.append("documentType", label);
         const res = await fetch("/api/v1/public/upload", { method: "POST", body: fd });
         const data = await res.json();
         if (res.ok && data.documentId) {
           setReplyDocs((prev) => [
             ...prev,
-            { id: data.documentId, file_name: data.fileName || f.name },
+            {
+              id: data.documentId,
+              file_name: data.fileName || f.name,
+              document_type: label,
+              file_path: data.filePath,
+            },
           ]);
         } else {
           setReplyError(data.message || "Failed to upload document.");
         }
       }
+    } catch {
+      setReplyError("Failed to upload document. Please try again.");
     } finally {
       setReplyUploading(false);
+      e.target.value = "";
     }
   }
 
   async function handleReplyQuery(e) {
     e.preventDefault();
-    if (!trackClaim || !replyText.trim()) return;
+    if (!trackClaim) return;
+    if (!replyText.trim() && replyDocs.length === 0) {
+      setReplyError("Please enter a reply message or attach at least one document.");
+      return;
+    }
     setReplying(true);
     setReplyError("");
     try {
@@ -122,6 +136,8 @@ function CustomerClaimsContent() {
       setReplyDocs([]);
       await loadClaims();
       setTrackClaim(null);
+    } catch {
+      setReplyError("Failed to send reply. Please try again.");
     } finally {
       setReplying(false);
     }
@@ -225,6 +241,10 @@ function CustomerClaimsContent() {
     setError("");
     if (!form.applicationId || !form.incidentDate || !form.claimAmount || !form.description.trim()) {
       setError("Please fill all required fields (Policy, Incident Date, Claim Amount, Description).");
+      return;
+    }
+    if (!isDraft && uploadedDocs.length === 0) {
+      setError("Please upload at least one supporting document before submitting.");
       return;
     }
     if (!isDraft && !form.declare) {
@@ -402,6 +422,7 @@ function CustomerClaimsContent() {
                           onClick={() => {
                             setTrackClaim(c);
                             setReplyText("");
+                            setReplyDocType("Claim Query Supporting Document");
                             setReplyDocs([]);
                             setReplyError("");
                           }}
@@ -678,7 +699,7 @@ function CustomerClaimsContent() {
                   <h4 className="font-bold text-[#0f172a] text-sm">Query &amp; Clarification Tracking</h4>
                   <div className="space-y-2">
                     {trackClaim.queries.map((q) => (
-                      <div key={q.id} className="border border-[#e2e8f0] rounded-[8px] p-2.5 bg-[#f8fafc] flex items-center justify-between gap-2">
+                      <div key={q.id} className="border border-[#e2e8f0] rounded-[8px] p-2.5 bg-[#f8fafc] flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span
                             className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold mr-2 ${
@@ -699,38 +720,74 @@ function CustomerClaimsContent() {
               )}
 
               {trackClaim.status === "query" && (
-                <form onSubmit={handleReplyQuery} className="border border-[#fde68a] bg-[#fffbeb] rounded-[10px] p-4 space-y-2.5">
-                  <div className="font-bold text-[#92400e]">Agent Query — Reply Required</div>
+                <form onSubmit={handleReplyQuery} className="border border-[#fde68a] bg-[#fffbeb] rounded-[10px] p-4 space-y-3">
+                  <div className="font-bold text-[#92400e]">Agent Query — Reply &amp; Document Upload</div>
                   <textarea
                     rows={2}
                     className="pk-input w-full bg-white"
                     placeholder="Type your response to the advisor..."
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    required
                   />
-                  <div>
-                    <label className="block font-semibold text-[#92400e] mb-1">
-                      Attach Additional Documents (Optional)
-                    </label>
-                    <input
-                      type="file"
-                      multiple
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={handleReplyFileUpload}
-                      className="pk-input w-full bg-white"
-                    />
-                    {replyUploading && <div className="text-[11px] text-[#0f766e] mt-1">Uploading...</div>}
-                    {replyDocs.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {replyDocs.map((d) => (
-                          <span key={d.id} className="px-2 py-1 rounded bg-[#ecfdf5] border border-[#a7f3d0] text-[#065f46] text-[11px] font-medium">
-                            {d.file_name}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-semibold text-[#92400e] mb-1">
+                        Document Label
+                      </label>
+                      <select
+                        className="pk-input w-full bg-white"
+                        value={replyDocType}
+                        onChange={(e) => setReplyDocType(e.target.value)}
+                      >
+                        <option value="Claim Query Supporting Document">Claim Query Supporting Document</option>
+                        <option value="Hospital / Medical Bill">Hospital / Medical Bill</option>
+                        <option value="Discharge Summary">Discharge Summary</option>
+                        <option value="FIR / Police Report">FIR / Police Report</option>
+                        <option value="Repair Estimate">Repair Estimate</option>
+                        <option value="PAN / ID Proof">PAN / ID Proof</option>
+                        <option value="Bank Cancelled Cheque">Bank Cancelled Cheque</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-[#92400e] mb-1">
+                        Attach Supporting Document(s) (PDF, JPG, PNG)
+                      </label>
+                      <input
+                        type="file"
+                        multiple
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        onChange={handleReplyFileUpload}
+                        className="pk-input w-full bg-white"
+                      />
+                    </div>
                   </div>
+                  {replyUploading && (
+                    <div className="text-[11px] text-[#0f766e] font-medium">Uploading document...</div>
+                  )}
+                  {replyDocs.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {replyDocs.map((d) => (
+                        <span
+                          key={d.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#ecfdf5] border border-[#a7f3d0] text-[#065f46] text-[11px] font-medium"
+                        >
+                          <span>
+                            {d.document_type}: {d.file_name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReplyDocs((prev) => prev.filter((item) => item.id !== d.id))
+                            }
+                            className="text-[#065f46] hover:text-[#dc2626] font-bold cursor-pointer"
+                            aria-label={`Remove ${d.file_name}`}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {replyError && (
                     <div className="bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-[8px] px-3 py-1.5">
                       {replyError}
@@ -752,24 +809,53 @@ function CustomerClaimsContent() {
                 </div>
               )}
 
-              {trackClaim.documents?.length > 0 && (
-                <div>
-                  <h4 className="font-bold text-[#0f172a] mb-2">Uploaded Claim Documents</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {trackClaim.documents.map((d) => (
-                      <a
-                        key={d.id}
-                        href={d.file_path}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] font-medium"
-                      >
-                        {d.file_name || "Document"}
-                      </a>
-                    ))}
+              <div>
+                <h4 className="font-bold text-[#0f172a] text-sm mb-2">Uploaded Claim Documents</h4>
+                {!trackClaim.documents?.length ? (
+                  <p className="text-[#64748b]">No documents uploaded.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {trackClaim.documents.map((d) => {
+                      const docUrl = d.file_path?.startsWith("/api/v1/documents/")
+                        ? d.file_path
+                        : `/api/v1/documents/${d.id}`;
+                      const stCls =
+                        d.status === "approved"
+                          ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
+                          : d.status === "rejected"
+                            ? "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]"
+                            : "bg-[#fef3c7] text-[#92400e] border border-[#fde68a]";
+                      return (
+                        <div
+                          key={d.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc]"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-[#0f172a]">{d.document_type}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${stCls}`}>
+                                {d.status === "approved" ? "Verified" : d.status}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[#64748b] truncate">
+                              {d.file_name || "Document"}
+                              {d.created_at ? ` • ${formatDateTime(d.created_at)}` : ""}
+                            </div>
+                          </div>
+                          <a
+                            href={docUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white hover:bg-[#f0fdfa] text-[#0f766e]"
+                          >
+                            View / Download
+                          </a>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
             <div className="flex justify-end px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
               <button

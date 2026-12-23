@@ -342,7 +342,7 @@ export default function CustomerApplicationsPage() {
       {/* SIMULATED PAYMENT GATEWAY MODAL */}
       {payApp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-md pk-modal overflow-hidden">
+          <div className="bg-white w-full max-w-md pk-modal overflow-y-auto">
             <div className="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold">
                 <span>🛡</span>
@@ -503,7 +503,7 @@ export default function CustomerApplicationsPage() {
                   <h4 className="font-bold text-[#0f172a] text-sm">Query &amp; Clarification Tracking</h4>
                   <div className="space-y-2">
                     {trackApp.queries.map((q) => (
-                      <div key={q.id} className="border border-[#e2e8f0] rounded-[8px] p-2.5 bg-[#f8fafc] flex items-center justify-between gap-2">
+                      <div key={q.id} className="border border-[#e2e8f0] rounded-[8px] p-2.5 bg-[#f8fafc] flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold mr-2 ${q.sender_role === "agent"
                               ? "bg-[#fee2e2] text-[#b91c1c]"

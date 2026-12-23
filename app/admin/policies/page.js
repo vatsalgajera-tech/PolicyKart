@@ -696,7 +696,7 @@ export default function AdminPoliciesPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#1e293b] mb-1">Min Age</label>
                   <input

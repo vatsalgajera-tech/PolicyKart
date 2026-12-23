@@ -204,30 +204,145 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
 
   const [activeCat, setActiveCat] = useState(() => categoryGroups[0]?.category || "Health");
 
+  const requiredDocs = useMemo(() => {
+    const list = ["Photo", "Signature", "ID Proof", "Address Proof", "Cancelled Cheque"];
+    const hasVehicle = categoryGroups.some((g) => g.category === "Vehicle");
+    if (hasVehicle) {
+      list.push("RC Book", "Driving License", "Vehicle 4-Side Photos");
+    }
+    return list;
+  }, [categoryGroups]);
+
+  const missingRequiredDocs = useMemo(
+    () => requiredDocs.filter((doc) => !docsMap[doc]),
+    [requiredDocs, docsMap]
+  );
+
   function handleDocUpload(docType, docObj) {
     setDocsMap((prev) => ({ ...prev, [docType]: docObj }));
   }
 
   function handleAutofill() {
     const base = getInitialProposal(customer, selectedPolicies);
+    const fullName =
+      [base.firstName || "Aarav", base.lastName || "Sharma"].filter(Boolean).join(" ");
+    const numericAge = Number(base.age) || 30;
+    const birthYear = new Date().getFullYear() - numericAge;
+    const demoDob = `${birthYear}-06-15`;
+    const demoCity = base.city || "Mumbai";
+    const demoFirst = base.firstName || "Aarav";
+    const demoLast = base.lastName || "Sharma";
+    const demoGender = base.gender || "Male";
+
     setForm((prev) => ({
       ...base,
-      ...prev,
-      firstName: base.firstName,
-      lastName: base.lastName,
-      mobile: base.mobile,
-      email: base.email,
-      age: base.age,
-      city: base.city,
-      annualIncome: base.annualIncome,
-      accountHolderName: base.accountHolderName,
-      eSignName: base.eSignName,
+      title: base.title || (demoGender === "Female" ? "Ms." : "Mr."),
+      firstName: demoFirst,
+      middleName: prev.middleName || "Kumar",
+      lastName: demoLast,
+      fatherOrSpouseName: prev.fatherOrSpouseName || "Rajesh Sharma",
+      dob: prev.dob || demoDob,
+      age: String(numericAge),
+      gender: demoGender,
+      maritalStatus: prev.maritalStatus || "Married",
+      nationality: base.nationality || "Indian",
+      residentialStatus: base.residentialStatus || "Resident Indian",
+      education: base.education || "Graduate",
+      mobile: base.mobile || "9876543210",
+      email: base.email || "aarav.sharma@example.com",
+      address: prev.address || "Flat 402, Green Valley Residency, MG Road",
+      city: demoCity,
+      district: prev.district || base.district || demoCity,
+      state: prev.state || "Maharashtra",
+      pinCode: prev.pinCode || "400001",
+      permanentSame: true,
+      pan: prev.pan || "ABCDE1234F",
+      aadhaar: prev.aadhaar || "4512-7890-1234",
+      passport: prev.passport || "P8923410",
+      voterId: prev.voterId || "MH/01/123/456789",
+      idProofType: prev.idProofType || "PAN Card",
+      addressProofType: prev.addressProofType || "Aadhaar Card",
+      occupationType: prev.occupationType || "Salaried",
+      employerName: prev.employerName || "Tata Consultancy Services",
+      designation: prev.designation || "Senior Software Engineer",
+      annualIncome: base.annualIncome || "850000",
+      sourceOfIncome: prev.sourceOfIncome || "Salary",
+      incomeProofType: prev.incomeProofType || "Form 16 / Payslip",
+      accountHolderName: base.accountHolderName || fullName,
+      bankName: prev.bankName || "HDFC Bank",
+      branch: prev.branch || "Andheri West, Mumbai",
+      accountNumber: prev.accountNumber || "50100234891234",
+      ifscCode: prev.ifscCode || "HDFC0001234",
+      upiId: prev.upiId || "aarav.sharma@okhdfcbank",
+      nomineeName: prev.nomineeName || "Priya Sharma",
+      nomineeRelation: prev.nomineeRelation || "Spouse",
+      nomineeDob: prev.nomineeDob || `${Math.max(1950, birthYear + 2)}-08-22`,
+      nomineeGender: prev.nomineeGender || "Female",
+      nomineeMobile: prev.nomineeMobile || "9820112233",
+      nomineeAddress: prev.nomineeAddress || `Flat 402, Green Valley Residency, ${demoCity} 400001`,
+      sharePercent: prev.sharePercent || "100",
+      appointeeName: prev.appointeeName || "Ramesh Sharma",
+      appointeeRelation: prev.appointeeRelation || "Parent",
+      planName: base.planName,
+      sumInsured: base.sumInsured || "500000",
+      policyTerm: base.policyTerm || "1 Year",
+      paymentFrequency: prev.paymentFrequency || "yearly",
+      policyStartDate: base.policyStartDate,
+      riders: prev.riders || "Accidental Death & Critical Illness Cover",
+      existingPolicy: prev.existingPolicy || "No",
+      previousInsurer: prev.previousInsurer || "N/A (First Policy)",
+      previousPolicyNumber: prev.previousPolicyNumber || "N/A",
       declTruth: true,
       declTerms: true,
       declDpdp: true,
+      eSignName: base.eSignName || fullName,
+      eSignDate: base.eSignDate,
+      eSignPlace: demoCity,
+      health: {
+        ...base.health,
+        planType: base.health.planType || "Individual",
+        membersCount: base.health.membersCount || "1",
+        memberNames: base.health.memberNames || fullName,
+        memberRelations: base.health.memberRelations || "Self",
+        memberDobs: prev.health.memberDobs || demoDob,
+        memberGenders: base.health.memberGenders || demoGender,
+        preferredHospital: prev.health.preferredHospital || `Apollo Multi-Specialty Hospital, ${demoCity}`,
+        heightCm: prev.health.heightCm || "172",
+        weightKg: prev.health.weightKg || "70",
+        bloodGroup: prev.health.bloodGroup || "O+",
+        ped: base.health.ped || "None",
+        diseaseDetails: prev.health.diseaseDetails || (base.health.ped === "Yes" ? "Controlled Type-2 Diabetes (since 2022)" : "None"),
+        currentMedicines: prev.health.currentMedicines || (base.health.ped === "Yes" ? "Metformin 500mg once daily" : "None"),
+        pastSurgeries: prev.health.pastSurgeries || "None",
+        hospitalizedLast4Yrs: prev.health.hospitalizedLast4Yrs || "No",
+        familyMedicalHistory: prev.health.familyMedicalHistory || "No hereditary conditions",
+        smoking: prev.health.smoking || "No",
+      },
+      vehicle: {
+        ...base.vehicle,
+        vehicleType: base.vehicle.vehicleType || "Private Car",
+        makeModel: prev.vehicle.makeModel || "Hyundai Creta SX (Petrol)",
+        regNumber: prev.vehicle.regNumber || base.vehicle.regNumber || "MH02DE4490",
+        mfgYear: prev.vehicle.mfgYear || base.vehicle.mfgYear || String(new Date().getFullYear() - 2),
+        fuelType: prev.vehicle.fuelType || "Petrol",
+        engineNumber: prev.vehicle.engineNumber || "G4FLNM892341",
+        chassisNumber: prev.vehicle.chassisNumber || "MALC381CLNM451209",
+        previousInsurer: prev.vehicle.previousInsurer || "ICICI Lombard General Insurance",
+        ncbPercent: prev.vehicle.ncbPercent || "20%",
+      },
+      life: {
+        ...base.life,
+        occupation: base.life.occupation || "Salaried",
+        isSmoker: base.life.isSmoker || "No",
+        coverOption: prev.life.coverOption || "Level Term",
+        payoutMode: prev.life.payoutMode || "Lump Sum",
+        existingLifeCover: prev.life.existingLifeCover || "2500000",
+        familyLongevity: prev.life.familyLongevity || "Parents healthy, age 62 & 59",
+      },
     }));
-    setSavedNotice("Autofilled available customer profile details.");
-    setTimeout(() => setSavedNotice(""), 2500);
+    setError("");
+    setSavedNotice("All form fields autofilled with demo data. Please upload all mandatory documents (*) before continuing.");
+    setTimeout(() => setSavedNotice(""), 3500);
   }
 
   const bmi = useMemo(() => {
@@ -244,6 +359,10 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
     setError("");
     if (continueToStep3 && (!form.declTruth || !form.declTerms || !form.declDpdp || !form.eSignName.trim())) {
       setError("Please accept all 3 declarations and enter your E-Sign full name.");
+      return;
+    }
+    if (continueToStep3 && missingRequiredDocs.length > 0) {
+      setError(`Please upload all mandatory documents before continuing: ${missingRequiredDocs.join(", ")}.`);
       return;
     }
     setSaving(true);
@@ -483,10 +602,10 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
                   <option>Aadhaar Card</option><option>Passport</option><option>Utility Bill</option>
                 </select>
               </div>
-              <FileUploadField label="Photo (JPG/PNG)" docType="Photo" token={token} uploadedDoc={docsMap.Photo} onUpload={handleDocUpload} accept=".jpg,.jpeg,.png" />
-              <FileUploadField label="Signature (JPG/PNG)" docType="Signature" token={token} uploadedDoc={docsMap.Signature} onUpload={handleDocUpload} accept=".jpg,.jpeg,.png" />
-              <FileUploadField label="ID proof file (PDF/JPG/PNG)" docType="ID Proof" token={token} uploadedDoc={docsMap["ID Proof"]} onUpload={handleDocUpload} />
-              <FileUploadField label="Address proof file (PDF/JPG/PNG)" docType="Address Proof" token={token} uploadedDoc={docsMap["Address Proof"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Photo (JPG/PNG) *" docType="Photo" token={token} uploadedDoc={docsMap.Photo} onUpload={handleDocUpload} accept=".jpg,.jpeg,.png" />
+              <FileUploadField label="Signature (JPG/PNG) *" docType="Signature" token={token} uploadedDoc={docsMap.Signature} onUpload={handleDocUpload} accept=".jpg,.jpeg,.png" />
+              <FileUploadField label="ID proof file (PDF/JPG/PNG) *" docType="ID Proof" token={token} uploadedDoc={docsMap["ID Proof"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Address proof file (PDF/JPG/PNG) *" docType="Address Proof" token={token} uploadedDoc={docsMap["Address Proof"]} onUpload={handleDocUpload} />
             </div>
           </div>
 
@@ -553,7 +672,7 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
                 <label className="block font-semibold text-[#334155] mb-1">UPI ID</label>
                 <input className="pk-input w-full" placeholder="name@bank" value={form.upiId} onChange={(e) => setForm({ ...form, upiId: e.target.value })} />
               </div>
-              <FileUploadField label="Cancelled cheque (PDF/JPG/PNG)" docType="Cancelled Cheque" token={token} uploadedDoc={docsMap["Cancelled Cheque"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Cancelled cheque (PDF/JPG/PNG) *" docType="Cancelled Cheque" token={token} uploadedDoc={docsMap["Cancelled Cheque"]} onUpload={handleDocUpload} />
             </div>
           </div>
 
@@ -827,14 +946,26 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
                 </select>
               </div>
               <div>
+                <label className="block font-semibold mb-1">Engine Number</label>
+                <input className="pk-input w-full uppercase" placeholder="G4FLNM892341" value={form.vehicle.engineNumber} onChange={(e) => setForm({ ...form, vehicle: { ...form.vehicle, engineNumber: e.target.value } })} />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Chassis Number</label>
+                <input className="pk-input w-full uppercase" placeholder="MALC381CLNM451209" value={form.vehicle.chassisNumber} onChange={(e) => setForm({ ...form, vehicle: { ...form.vehicle, chassisNumber: e.target.value } })} />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Previous Insurer</label>
+                <input className="pk-input w-full" placeholder="e.g. ICICI Lombard" value={form.vehicle.previousInsurer} onChange={(e) => setForm({ ...form, vehicle: { ...form.vehicle, previousInsurer: e.target.value } })} />
+              </div>
+              <div>
                 <label className="block font-semibold mb-1">Previous NCB %</label>
                 <select className="pk-input w-full bg-white" value={form.vehicle.ncbPercent} onChange={(e) => setForm({ ...form, vehicle: { ...form.vehicle, ncbPercent: e.target.value } })}>
                   <option>0%</option><option>20%</option><option>25%</option><option>35%</option><option>45%</option><option>50%</option>
                 </select>
               </div>
-              <FileUploadField label="RC Book Copy (PDF/JPG/PNG)" docType="RC Book" token={token} uploadedDoc={docsMap["RC Book"]} onUpload={handleDocUpload} />
-              <FileUploadField label="Driving License (PDF/JPG/PNG)" docType="Driving License" token={token} uploadedDoc={docsMap["Driving License"]} onUpload={handleDocUpload} />
-              <FileUploadField label="4-Side Vehicle Photos (JPG/PNG)" docType="Vehicle 4-Side Photos" token={token} uploadedDoc={docsMap["Vehicle 4-Side Photos"]} onUpload={handleDocUpload} />
+              <FileUploadField label="RC Book Copy (PDF/JPG/PNG) *" docType="RC Book" token={token} uploadedDoc={docsMap["RC Book"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Driving License (PDF/JPG/PNG) *" docType="Driving License" token={token} uploadedDoc={docsMap["Driving License"]} onUpload={handleDocUpload} />
+              <FileUploadField label="4-Side Vehicle Photos (JPG/PNG) *" docType="Vehicle 4-Side Photos" token={token} uploadedDoc={docsMap["Vehicle 4-Side Photos"]} onUpload={handleDocUpload} />
             </div>
           </div>
         </div>
@@ -871,10 +1002,50 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
                 <label className="block font-semibold mb-1">Existing Life Cover (₹)</label>
                 <input className="pk-input w-full" placeholder="e.g. 2500000" value={form.life.existingLifeCover} onChange={(e) => setForm({ ...form, life: { ...form.life, existingLifeCover: e.target.value } })} />
               </div>
+              <div>
+                <label className="block font-semibold mb-1">Family Longevity / Health Note</label>
+                <input className="pk-input w-full" placeholder="e.g. Parents healthy" value={form.life.familyLongevity} onChange={(e) => setForm({ ...form, life: { ...form.life, familyLongevity: e.target.value } })} />
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      {/* Mandatory Documents Checklist */}
+      <div className="pk-card p-4 space-y-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-[#0f172a]">
+            Mandatory Documents Checklist ({requiredDocs.length - missingRequiredDocs.length}/{requiredDocs.length} uploaded)
+          </span>
+          {missingRequiredDocs.length === 0 ? (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0] text-[11px] font-semibold">
+              ✓ All mandatory documents attached
+            </span>
+          ) : (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#fef3c7] text-[#92400e] border border-[#fde68a] text-[11px] font-semibold">
+              {missingRequiredDocs.length} required document(s) pending
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {requiredDocs.map((doc) => {
+            const uploaded = Boolean(docsMap[doc]);
+            return (
+              <span
+                key={doc}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11px] font-medium border ${
+                  uploaded
+                    ? "bg-[#ecfdf5] border-[#a7f3d0] text-[#065f46]"
+                    : "bg-[#fef2f2] border-[#fecaca] text-[#991b1b]"
+                }`}
+              >
+                <span>{uploaded ? "✓" : "•"}</span>
+                <span>{doc}</span>
+              </span>
+            );
+          })}
+        </div>
+      </div>
 
       {error && (
         <div className="bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-[9px] px-4 py-2.5 text-xs font-medium">

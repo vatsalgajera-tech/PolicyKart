@@ -365,7 +365,7 @@ export default function AgentRegisterPage() {
             </div>
 
             {/* Fee Summary Box */}
-            <div className="rounded-[12px] border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3.5 flex items-center justify-between gap-4">
+            <div className="rounded-[12px] border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
               <div>
                 <div className="text-sm font-bold text-[#0f172a]">One-Time Agent Registration Fee</div>
                 <div className="text-xs text-[#64748b]">

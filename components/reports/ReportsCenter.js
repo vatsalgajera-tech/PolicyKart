@@ -206,7 +206,7 @@ export default function ReportsCenter({ title, subtitle }) {
                     value={reportSearch}
                     onChange={(e) => setReportSearch(e.target.value)}
                     placeholder={`Search ${activeReport.title.toLowerCase()}...`}
-                    className="pk-input bg-white text-xs w-56"
+                    className="pk-input bg-white text-xs w-full sm:w-56"
                   />
                   <button
                     type="button"
@@ -365,7 +365,7 @@ export default function ReportsCenter({ title, subtitle }) {
 
       {/* Role-Eligible Uploaded Documents (Stored in DB) */}
       <div className="pk-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#e2e8f0] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-[#0f172a]">
               Uploaded KYC &amp; Proposal Documents ({data.documents.length})

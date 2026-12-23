@@ -107,7 +107,7 @@ export default function PaymentReceiptModal({ receipt, payerName, advisorName, o
         </div>
 
         {/* Line Item Table */}
-        <div className="rounded-[10px] border border-[#e2e8f0] overflow-hidden">
+        <div className="rounded-[10px] border border-[#e2e8f0] overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#f8fafc] border-b border-[#e2e8f0] text-[11px] uppercase tracking-wider text-[#475569]">

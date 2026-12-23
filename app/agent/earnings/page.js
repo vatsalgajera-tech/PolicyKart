@@ -84,7 +84,7 @@ export default function AgentEarningsPage() {
             <option value="pending">Pending Payout</option>
           </select>
           <input
-            className="pk-input bg-white text-xs w-52"
+            className="pk-input bg-white text-xs w-full sm:w-52"
             placeholder="Search policy, customer..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

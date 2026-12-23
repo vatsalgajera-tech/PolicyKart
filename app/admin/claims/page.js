@@ -116,7 +116,7 @@ export default function AdminClaimsPage() {
             <option value="rejected">Rejected</option>
           </select>
           <input
-            className="pk-input bg-white text-xs w-56"
+            className="pk-input bg-white text-xs w-full sm:w-56"
             placeholder="Search CLM-ID, policy, customer..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

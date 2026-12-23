@@ -128,8 +128,8 @@ export default function AdminCustomersPage() {
       {
         selected && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-            <div className="bg-white w-full max-w-lg pk-modal overflow-hidden">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0]">
+            <div className="bg-white w-full max-w-lg pk-modal overflow-y-auto">
+              <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#e2e8f0]">
                 <h2 className="text-base font-bold text-[#0f172a]">
                   {selected.name} ({selected.user_code})
                 </h2>
@@ -141,11 +141,11 @@ export default function AdminCustomersPage() {
                   ×
                 </button>
               </div>
-              <div className="p-6 space-y-3 text-sm">
-                <div className="grid grid-cols-2 gap-4">
+              <div className="p-5 sm:p-6 space-y-3 text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <div className="text-xs text-[#64748b]">Email</div>
-                    <div className="font-semibold text-[#0f172a]">{selected.email}</div>
+                    <div className="font-semibold text-[#0f172a] break-all">{selected.email}</div>
                   </div>
                   <div>
                     <div className="text-xs text-[#64748b]">Mobile</div>

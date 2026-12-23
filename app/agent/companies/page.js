@@ -219,7 +219,7 @@ export default function AgentCompaniesPage() {
       {/* Request New Company Modal */}
       {reqOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-md pk-modal overflow-hidden">
+          <div className="bg-white w-full max-w-md pk-modal overflow-y-auto">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#e2e8f0]">
               <h3 className="text-base font-bold text-[#0f172a]">Request New Company</h3>
               <button

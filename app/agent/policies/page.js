@@ -140,7 +140,7 @@ export default function AgentPoliciesPage() {
 
       {viewPolicy && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pk-modal-backdrop">
-          <div className="bg-white w-full max-w-xl pk-modal overflow-hidden">
+          <div className="bg-white w-full max-w-xl pk-modal overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0]">
               <h2 className="text-base font-bold text-[#0f172a]">
                 {viewPolicy.name} — {viewPolicy.company_name}

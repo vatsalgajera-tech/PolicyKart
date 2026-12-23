@@ -238,7 +238,7 @@ export default function AgentCustomersPage() {
             <option value="Active Policyholder">Active Policyholder</option>
           </select>
           <input
-            className="pk-input text-xs bg-white w-52"
+            className="pk-input text-xs bg-white w-full sm:w-52"
             placeholder="Search name, mobile, email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

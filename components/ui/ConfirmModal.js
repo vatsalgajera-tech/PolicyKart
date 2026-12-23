@@ -29,7 +29,7 @@ export default function ConfirmModal({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 pk-modal-backdrop">
-      <div className="bg-white w-full max-w-md pk-modal overflow-hidden p-6 text-center space-y-4">
+      <div className="bg-white w-full max-w-md pk-modal overflow-y-auto p-5 sm:p-6 text-center space-y-4">
         <div className={`w-[52px] h-[52px] mx-auto rounded-full flex items-center justify-center ${iconBg}`}>
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             {isDanger || isWarning ? (
@@ -43,7 +43,7 @@ export default function ConfirmModal({
           <h3 className="text-base font-bold text-[#0f172a]">{title}</h3>
           <p className="text-xs text-[#64748b] mt-1">{message}</p>
         </div>
-        <div className="flex items-center justify-center gap-2.5 pt-1">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
           <button
             type="button"
             onClick={onCancel}

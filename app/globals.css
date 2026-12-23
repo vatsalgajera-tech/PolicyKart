@@ -27,6 +27,7 @@ body {
     line-height: 1.55;
     color: #0f172a;
     background-color: #f4f7f9;
+    overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -202,6 +203,7 @@ h6 {
 
 /* Form Controls */
 .pk-input {
+    max-width: 100%;
     border: 1px solid #cbd5e1;
     border-radius: 9px;
     padding: 0.5rem 0.75rem;
@@ -325,6 +327,7 @@ h6 {
     border-radius: 16px;
     box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
     max-height: 92vh;
+    max-height: 92dvh;
 }
 
 /* Special States, Timeline & Stepper */

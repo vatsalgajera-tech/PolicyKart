@@ -62,7 +62,7 @@ export default function EmailActionModal({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 pk-modal-backdrop">
-      <div className="bg-white w-full max-w-md pk-modal overflow-hidden p-6 text-center space-y-4">
+      <div className="bg-white w-full max-w-md pk-modal overflow-y-auto p-5 sm:p-6 text-center space-y-4">
         <div className="w-[52px] h-[52px] mx-auto rounded-full flex items-center justify-center bg-[#d1fae5] text-[#0f766e]">
           {icon}
         </div>
@@ -121,7 +121,7 @@ export default function EmailActionModal({
 
           {children}
 
-          <div className="flex items-center justify-center gap-2.5 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             <button
               type="button"
               onClick={handleClose}

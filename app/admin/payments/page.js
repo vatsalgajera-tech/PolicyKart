@@ -94,7 +94,7 @@ export default function AdminPaymentsPage() {
             <option value="initiated">Initiated</option>
           </select>
           <input
-            className="pk-input bg-white text-xs w-56"
+            className="pk-input bg-white text-xs w-full sm:w-56"
             placeholder="Search order ID, txn, payer..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

@@ -11,6 +11,19 @@ function formatDateOnly(val) {
   return d.toISOString().slice(0, 10);
 }
 
+function formatDateTime(val) {
+  if (!val) return "—";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toISOString().slice(0, 16).replace("T", " ");
+}
+
+function getFileName(path) {
+  if (!path) return "Document";
+  const parts = String(path).split("/");
+  return parts[parts.length - 1] || path;
+}
+
 const CLAIM_STATUS_META = {
   draft: { label: "Saved Draft", cls: "bg-[#f1f5f9] text-[#334155] border border-[#cbd5e1]" },
   submitted: { label: "Claim Submitted", cls: "bg-[#ede9fe] text-[#5b21b6] border border-[#ddd6fe]" },
@@ -483,6 +496,9 @@ export default function AgentClaimsPage() {
                 ) : (
                   <div className="space-y-2">
                     {selected.documents.map((d) => {
+                      const docUrl = d.file_path?.startsWith("/api/v1/documents/")
+                        ? d.file_path
+                        : `/api/v1/documents/${d.id}`;
                       const docStatusCls =
                         d.status === "approved"
                           ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
@@ -503,24 +519,31 @@ export default function AgentClaimsPage() {
                               </span>
                             </div>
                             <div className="text-[11px] text-[#64748b] truncate mt-0.5">
-                              {d.file_name || "Document"}
+                              {d.file_name || getFileName(d.file_path)}
+                              {d.created_at ? ` • Uploaded ${formatDateTime(d.created_at)}` : ""}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setPreviewDoc(d)}
+                              onClick={() => setPreviewDoc({ ...d, url: docUrl })}
                               className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] cursor-pointer"
                             >
                               View PDF / File
                             </button>
+                            <a
+                              href={`${docUrl}?download=1`}
+                              className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#334155]"
+                            >
+                              ↓
+                            </a>
                             <button
                               type="button"
                               disabled={docBusyId === d.id || d.status === "approved" || isLocked}
                               onClick={() =>
                                 setConfirmState({
                                   title: "Verify Claim Document",
-                                  message: `Verify "${d.document_type}" (${d.file_name || "Document"})?`,
+                                  message: `Verify "${d.document_type}" (${d.file_name || getFileName(d.file_path)})?`,
                                   confirmText: "Verify",
                                   variant: "primary",
                                   onConfirm: () => handleDocVerify(d.id, "approved"),
@@ -536,7 +559,7 @@ export default function AgentClaimsPage() {
                               onClick={() =>
                                 setConfirmState({
                                   title: "Reject Claim Document",
-                                  message: `Reject "${d.document_type}" (${d.file_name || "Document"})?`,
+                                  message: `Reject "${d.document_type}" (${d.file_name || getFileName(d.file_path)})?`,
                                   confirmText: "Reject",
                                   variant: "danger",
                                   onConfirm: () => handleDocVerify(d.id, "rejected"),
@@ -562,7 +585,7 @@ export default function AgentClaimsPage() {
                     {selected.queries.map((q) => (
                       <div
                         key={q.id}
-                        className="border border-[#e2e8f0] rounded-[8px] p-2.5 bg-[#f8fafc] flex items-center justify-between gap-2"
+                        className="border border-[#e2e8f0] rounded-[8px] p-2.5 bg-[#f8fafc] flex flex-wrap items-center justify-between gap-2"
                       >
                         <div>
                           <span
@@ -748,7 +771,7 @@ export default function AgentClaimsPage() {
                 {previewDoc.document_type} — {previewDoc.file_name || "Document"}
               </h3>
               <div className="flex items-center gap-2">
-                <a href={`${previewDoc.file_path}?download=1`} className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white text-[#0f172a]">
+                <a href={`${previewDoc.url || previewDoc.file_path}?download=1`} className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white text-[#0f172a]">
                   Download
                 </a>
                 <button
@@ -763,9 +786,9 @@ export default function AgentClaimsPage() {
             <div className="p-4 bg-[#f1f5f9] flex-1 min-h-[460px] flex items-center justify-center overflow-auto">
               {String(previewDoc.mime_type || "").startsWith("image/") ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={previewDoc.file_path} alt={previewDoc.document_type} className="max-h-[70vh] max-w-full rounded-lg shadow-sm" />
+                <img src={previewDoc.url || previewDoc.file_path} alt={previewDoc.document_type} className="max-h-[70vh] max-w-full rounded-lg shadow-sm" />
               ) : (
-                <iframe src={previewDoc.file_path} title={previewDoc.document_type} className="w-full h-[70vh] rounded-lg border border-[#cbd5e1] bg-white" />
+                <iframe src={previewDoc.url || previewDoc.file_path} title={previewDoc.document_type} className="w-full h-[70vh] rounded-lg border border-[#cbd5e1] bg-white" />
               )}
             </div>
           </div>
