@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { evaluatePolicyEligibility, normalizeCategoryType } from "@/lib/eligibility";
 import ProposalFormStep from "@/components/link/ProposalFormStep";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 
 function splitLines(text) {
   if (!text) return [];
@@ -235,7 +236,7 @@ export default function CustomerPolicyLinkPage() {
   if (error || !linkData || expired) {
     const isRevoked = expired && linkData;
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#eef5f7] via-[#f4f7f9] to-[#edf6f5] flex flex-col">
+      <div className="min-h-screen pk-auth-shell flex flex-col">
         <header className="bg-white border-b border-[#e2e8f0]">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
@@ -260,6 +261,7 @@ export default function CustomerPolicyLinkPage() {
               >
                 Portal Sign In
               </Link>
+              <ThemeToggle />
             </div>
           </div>
         </header>
@@ -341,6 +343,7 @@ export default function CustomerPolicyLinkPage() {
             >
               Portal Sign In
             </Link>
+            <ThemeToggle />
           </div>
         </div>
       </header>

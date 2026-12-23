@@ -302,7 +302,7 @@ export default function AgentClaimsPage() {
                 setDateFilter("");
                 setSearch("");
               }}
-              className="pk-btn pk-btn-sm border border-[#cbd5e1] bg-white text-[#475569] cursor-pointer"
+              className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#475569] px-3 py-2 text-xs cursor-pointer"
             >
               Clear
             </button>

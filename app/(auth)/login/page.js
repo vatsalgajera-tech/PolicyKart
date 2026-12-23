@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Footer from "@/components/layout/Footer";
 import ResetPasswordModal from "@/components/ui/ResetPasswordModal";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 
 const ROLES = [
   { key: "admin", label: "Admin" },
@@ -55,19 +56,14 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col"
-      style={{
-        fontSize: "17px",
-        backgroundColor: "#f4f7f9",
-        backgroundImage:
-          "radial-gradient(circle at 12% 18%, rgba(15, 118, 110, 0.08) 0%, transparent 45%), radial-gradient(circle at 88% 82%, rgba(14, 165, 233, 0.08) 0%, transparent 45%)",
-      }}
+      className="min-h-screen flex flex-col pk-auth-shell"
+      style={{ fontSize: "17px" }}
     >
       {/* Top Header */}
       <header
-        className="w-full border-b border-[#e2e8f0] py-3 px-4 flex items-center justify-center backdrop-blur-[10px]"
-        style={{ backgroundColor: "rgba(255, 255, 255, 0.88)" }}
+        className="w-full border-b border-[#e2e8f0] py-3 px-4 sm:px-6 flex items-center justify-between backdrop-blur-[10px] pk-auth-header"
       >
+        <div className="w-9" aria-hidden="true" />
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-[10px] bg-gradient-to-br from-[#0f766e] to-[#0d9488] flex items-center justify-center text-white shadow-sm">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
@@ -78,6 +74,7 @@ export default function LoginPage() {
             PolicyKart
           </span>
         </div>
+        <ThemeToggle />
       </header>
 
       {/* Main Content */}

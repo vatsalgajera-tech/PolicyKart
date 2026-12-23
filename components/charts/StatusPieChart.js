@@ -74,9 +74,8 @@ export default function StatusPieChart({ items = [], title = "Applications by St
                   cx={center}
                   cy={center}
                   r={radius}
-                  fill="#ffffff"
-                  stroke="#e2e8f0"
                   strokeWidth={strokeWidth}
+                  className="fill-white dark:fill-[#111c2d] stroke-[#e2e8f0] dark:stroke-[#1e293b]"
                 />
                 {segments.map((seg) => {
                   const isActive = hoveredStatus === seg.status;

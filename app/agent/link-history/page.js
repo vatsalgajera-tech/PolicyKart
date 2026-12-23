@@ -102,7 +102,7 @@ export default function AgentLinkHistoryPage() {
     });
   }, [links, historySearch, historyStatus]);
 
-  const { pagedItems: pagedLinks, paginationProps } = usePagination(filteredLinks, 10);
+  const { pagedItems: pagedLinks, paginationProps } = usePagination(filteredLinks, 8);
 
   return (
     <div className="max-w-[1560px] mx-auto space-y-5 flex-1 flex flex-col">

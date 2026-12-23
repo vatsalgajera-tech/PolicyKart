@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import LogoutButton from "@/components/ui/LogoutButton";
 import SidebarIcon from "@/components/layout/SidebarIcon";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 
 const NAV_ITEMS = {
   admin: [
@@ -91,16 +92,19 @@ export default function PanelShell({ role, panelLabel, user, children }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-full pl-1.5 pr-2.5 py-1 max-w-[55%] sm:max-w-none shrink-0">
-          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#0f766e] to-[#0d9488] text-white text-xs font-bold flex items-center justify-center shrink-0">
-            {user.name?.charAt(0)?.toUpperCase() || "U"}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 max-w-[65%] sm:max-w-none">
+          <ThemeToggle />
+          <div className="flex items-center gap-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-full pl-1.5 pr-2.5 py-1 min-w-0">
+            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#0f766e] to-[#0d9488] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              {user.name?.charAt(0)?.toUpperCase() || "U"}
+            </div>
+            <span className="text-xs sm:text-sm font-semibold text-[#0f172a] truncate max-w-[110px] sm:max-w-none">
+              {user.name}
+            </span>
+            <span className="hidden sm:inline-flex text-xs font-medium text-[#0f766e] bg-[#f0fdfa] border border-[#ccfbf1] px-2 py-0.5 rounded-full shrink-0">
+              {user.user_code}
+            </span>
           </div>
-          <span className="text-xs sm:text-sm font-semibold text-[#0f172a] truncate max-w-[110px] sm:max-w-none">
-            {user.name}
-          </span>
-          <span className="hidden sm:inline-flex text-xs font-medium text-[#0f766e] bg-[#f0fdfa] border border-[#ccfbf1] px-2 py-0.5 rounded-full shrink-0">
-            {user.user_code}
-          </span>
         </div>
       </header>
 

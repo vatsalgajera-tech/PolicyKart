@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { evaluatePolicyEligibility } from "@/lib/eligibility";
 import SendPolicyEmailModal from "@/components/ui/SendPolicyEmailModal";
@@ -34,7 +33,6 @@ function ControlPanelContent() {
 
   const [customers, setCustomers] = useState([]);
   const [policies, setPolicies] = useState([]);
-  const [links, setLinks] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [customerId, setCustomerId] = useState("");
@@ -58,11 +56,9 @@ function ControlPanelContent() {
       const d = await res.json();
       const loadedCustomers = Array.isArray(d.customers) ? d.customers : [];
       const loadedPolicies = Array.isArray(d.policies) ? d.policies : [];
-      const loadedLinks = Array.isArray(d.links) ? d.links : [];
 
       setCustomers(loadedCustomers);
       setPolicies(loadedPolicies);
-      setLinks(loadedLinks);
 
       if (!preserveSelection || !customerId) {
         const target =
@@ -91,11 +87,9 @@ function ControlPanelContent() {
         if (!active) return;
         const loadedCustomers = Array.isArray(d.customers) ? d.customers : [];
         const loadedPolicies = Array.isArray(d.policies) ? d.policies : [];
-        const loadedLinks = Array.isArray(d.links) ? d.links : [];
 
         setCustomers(loadedCustomers);
         setPolicies(loadedPolicies);
-        setLinks(loadedLinks);
 
         const target =
           (queryCustomerId &&
@@ -249,19 +243,11 @@ function ControlPanelContent() {
 
   return (
     <div className="max-w-[1560px] mx-auto space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold text-[#0f172a]">Shareable Policy Links</h1>
-          <p className="text-xs text-[#64748b] mt-0.5">
-            Auto-filter eligible policies by customer requirements and generate short unique links.
-          </p>
-        </div>
-        <Link
-          href="/agent/link-history"
-          className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#0f172a] px-4 py-2 text-xs w-fit"
-        >
-          View Link History ({links.length}) →
-        </Link>
+      <div>
+        <h1 className="text-xl font-bold text-[#0f172a]">Shareable Policy Links</h1>
+        <p className="text-xs text-[#64748b] mt-0.5">
+          Auto-filter eligible policies by customer requirements and generate short unique links.
+        </p>
       </div>
 
       {/* Stacked Layout: 1. Link Generation, 2. Link History below */}
@@ -272,14 +258,14 @@ function ControlPanelContent() {
             1. Select Customer &amp; Auto-Filtered Eligible Policies
           </h2>
 
-          {/* Customer & Expiry Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+          {/* 4 Inputs in One Row: Customer, Expiry Date, Search, Company + Reset */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end bg-[#f8fafc] border border-[#e2e8f0] rounded-[11px] p-3">
+            <div className="lg:col-span-3">
+              <label className="block text-xs font-semibold text-[#1e293b] mb-1">
                 Select Customer
               </label>
               <select
-                className="pk-input w-full bg-white text-sm"
+                className="pk-input w-full bg-white text-xs"
                 value={customerId}
                 onChange={(e) => handleCustomerChange(e.target.value)}
                 required
@@ -292,7 +278,7 @@ function ControlPanelContent() {
                     const t = Array.isArray(r.types) && r.types.length > 0 ? r.types.join(", ") : "All";
                     return (
                       <option key={c.id} value={c.id}>
-                        {c.name} ({t} • Age {r.age || "—"})
+                        {c.name} ({t})
                       </option>
                     );
                   })
@@ -300,72 +286,76 @@ function ControlPanelContent() {
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">
+            <div className="lg:col-span-2">
+              <label className="block text-xs font-semibold text-[#1e293b] mb-1">
                 Link Expiry Date
               </label>
               <input
                 type="date"
-                className="pk-input w-full bg-white text-sm"
+                className="pk-input w-full bg-white text-xs"
                 min={formatDateOnly(new Date())}
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
                 required
               />
             </div>
-          </div>
 
-          {/* Search & Company Filter Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-[11px] p-3">
-            <div className="sm:col-span-6 relative">
-              <svg
-                className="w-4 h-4 text-[#64748b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
+            <div className="lg:col-span-4">
+              <label className="block text-xs font-semibold text-[#1e293b] mb-1">
+                Search Policies
+              </label>
+              <div className="relative">
+                <svg
+                  className="w-4 h-4 text-[#64748b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
+                  />
+                </svg>
+                <input
+                  type="text"
+                  className="pk-input w-full bg-white text-xs !pl-9"
+                  placeholder="Search policy name, UIN, or company..."
+                  value={policySearch}
+                  onChange={(e) => setPolicySearch(e.target.value)}
                 />
-              </svg>
-              <input
-                type="text"
-                className="pk-input w-full bg-white text-xs !pl-9"
-                placeholder="Search policy name, UIN, or company..."
-                value={policySearch}
-                onChange={(e) => setPolicySearch(e.target.value)}
-              />
+              </div>
             </div>
 
-            <div className="sm:col-span-4">
-              <select
-                className="pk-input w-full bg-white text-xs"
-                value={companyFilter}
-                onChange={(e) => setCompanyFilter(e.target.value)}
-              >
-                <option value="all">All Companies ({approvedCompanies.length})</option>
-                {approvedCompanies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setCompanyFilter("all");
-                  setPolicySearch("");
-                }}
-                className="pk-btn w-full h-full border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#475569] text-xs py-2 cursor-pointer"
-              >
-                Reset
-              </button>
+            <div className="lg:col-span-3">
+              <label className="block text-xs font-semibold text-[#1e293b] mb-1">
+                Company
+              </label>
+              <div className="flex items-center gap-2">
+                <select
+                  className="pk-input flex-1 min-w-0 bg-white text-xs"
+                  value={companyFilter}
+                  onChange={(e) => setCompanyFilter(e.target.value)}
+                >
+                  <option value="all">All Companies ({approvedCompanies.length})</option>
+                  {approvedCompanies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompanyFilter("all");
+                    setPolicySearch("");
+                  }}
+                  className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#475569] text-xs px-3 py-2 shrink-0 cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
             </div>
           </div>
 
@@ -376,11 +366,10 @@ function ControlPanelContent() {
                 <>
                   Showing <strong className="text-[#0f172a]">{visibleEligiblePolicies.length}</strong>{" "}
                   eligible {visibleEligiblePolicies.length === 1 ? "policy" : "policies"} for{" "}
-                  <strong className="text-[#0f172a]">{selectedCustomer.name}</strong>{" "}
-                  <span className="text-[#64748b]">
-                    (Age {custReq.age || "—"}, Income ₹{Number(custReq.income || 0).toLocaleString("en-IN")}
-                    {custTypes.length > 0 ? `, Needs: ${custTypes.join(", ")}` : ""})
-                  </span>
+                  <strong className="text-[#0f172a]">{selectedCustomer.name}</strong>
+                  {custTypes.length > 0 ? (
+                    <span className="text-[#64748b]"> ({custTypes.join(", ")})</span>
+                  ) : null}
                 </>
               ) : (
                 "Select a customer to view eligible policies."
@@ -405,7 +394,7 @@ function ControlPanelContent() {
             </div>
           </div>
 
-          {/* Eligible Policies List */}
+          {/* Eligible Policies Grid (3 per row, scrollable) */}
           {loading ? (
             <div className="text-xs text-[#64748b] py-6 text-center">
               Loading approved policies...
@@ -415,7 +404,7 @@ function ControlPanelContent() {
               No eligible policies match the current customer requirements or search filter.
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[360px] overflow-y-auto pr-1">
               {visibleEligiblePolicies.map((p) => {
                 const checked = selectedPolicies.includes(p.id);
                 const rules = p.eligibility_rules || {};
@@ -430,48 +419,49 @@ function ControlPanelContent() {
                 return (
                   <label
                     key={p.id}
-                    className={`rounded-[11px] border p-3.5 cursor-pointer transition flex items-center justify-between gap-3 ${
+                    className={`rounded-[11px] border p-3.5 cursor-pointer transition flex flex-col justify-between gap-2.5 ${
                       checked
                         ? "border-[#0f766e] bg-[#f0fdfa]/50 ring-2 ring-[#0f766e]/15"
                         : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
                     }`}
                   >
-                    <div className="flex items-start gap-3 min-w-0">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => togglePolicy(p.id)}
-                        className="mt-1 w-4 h-4 accent-[#0f766e] shrink-0 cursor-pointer"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-bold text-[#0f172a] truncate">
-                            {p.name}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-[#f1f5f9] border border-[#e2e8f0] text-[10px] font-semibold text-[#334155]">
-                            {categoryLabel}
-                          </span>
-                          {conditionsApply ? (
-                            <span className="px-2 py-0.5 rounded-md bg-[#fef3c7] border border-[#fde68a] text-[10px] font-semibold text-[#92400e]">
-                              Conditions Apply
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-md bg-[#d1fae5] border border-[#a7f3d0] text-[10px] font-semibold text-[#065f46]">
-                              Eligible
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-[#64748b] mt-0.5">
-                          {p.company_code || p.company_name} • Cover ₹
-                          {Number(p.coverage || 0).toLocaleString("en-IN")} • {ageText}
-                        </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePolicy(p.id)}
+                          className="mt-0.5 w-4 h-4 accent-[#0f766e] shrink-0 cursor-pointer"
+                        />
+                        <span className="text-sm font-bold text-[#0f172a] leading-snug line-clamp-2">
+                          {p.name}
+                        </span>
+                      </div>
+                      <div className="text-xs font-extrabold text-[#0f766e] shrink-0 whitespace-nowrap">
+                        ₹{Number(p.premium || 0).toLocaleString("en-IN")}/yr
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-bold text-[#0f766e]">
-                        ₹{Number(p.premium || 0).toLocaleString("en-IN")}/yr
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 pl-6">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-[#f1f5f9] border border-[#e2e8f0] text-[10px] font-semibold text-[#334155]">
+                          {categoryLabel}
+                        </span>
+                        {conditionsApply ? (
+                          <span className="px-2 py-0.5 rounded-md bg-[#fef3c7] border border-[#fde68a] text-[10px] font-semibold text-[#92400e]">
+                            Conditions Apply
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-md bg-[#d1fae5] border border-[#a7f3d0] text-[10px] font-semibold text-[#065f46]">
+                            Eligible
+                          </span>
+                        )}
                       </div>
+                    </div>
+
+                    <div className="text-[11px] text-[#64748b] pl-6 truncate">
+                      {p.company_code || p.company_name} • Cover ₹
+                      {Number(p.coverage || 0).toLocaleString("en-IN")} • {ageText}
                     </div>
                   </label>
                 );
@@ -526,8 +516,8 @@ function ControlPanelContent() {
             <h3 className="text-sm font-bold text-[#0f172a]">
               2. Personalized Message Template
             </h3>
-            <textarea
-              rows={3}
+            <input
+              type="text"
               className="pk-input w-full text-sm"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
