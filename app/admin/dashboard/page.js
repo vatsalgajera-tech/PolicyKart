@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import StatusPieChart from "@/components/charts/StatusPieChart";
+import MetricBarChart from "@/components/charts/MetricBarChart";
 
 export default function AdminDashboardPage() {
   const [range, setRange] = useState("all");
@@ -37,11 +38,25 @@ export default function AdminDashboardPage() {
 
   const s = data?.stats || {};
   const revBars = [
-    { label: "Registration Fees", value: s.registrationFees || 0, color: "#0f766e" },
-    { label: "Platform Charges", value: s.platformCharges || 0, color: "#0ea5e9" },
-    { label: "Agent Commissions", value: s.agentCommissions || 0, color: "#10b981" },
+    {
+      label: "Registration Fees",
+      value: s.registrationFees || 0,
+      color: "#0f766e",
+      gradient: "linear-gradient(180deg, #0d9488 0%, #0f766e 100%)",
+    },
+    {
+      label: "Platform Charges",
+      value: s.platformCharges || 0,
+      color: "#0369a1",
+      gradient: "linear-gradient(180deg, #0284c7 0%, #0369a1 100%)",
+    },
+    {
+      label: "Agent Commissions",
+      value: s.agentCommissions || 0,
+      color: "#1e293b",
+      gradient: "linear-gradient(180deg, #334155 0%, #0f172a 100%)",
+    },
   ];
-  const maxRev = Math.max(1, ...revBars.map((b) => b.value));
 
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
@@ -133,27 +148,13 @@ export default function AdminDashboardPage() {
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 pk-card p-5">
-          <h2 className="text-sm font-bold text-[#0f172a] mb-4">
-            Platform Revenue (Registration Fees &amp; Platform Charges)
-          </h2>
-          <div className="h-52 flex items-end justify-around gap-6 border-b border-[#e2e8f0] pb-2 pt-4">
-            {revBars.map((b) => (
-              <div key={b.label} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                <span className="text-xs font-bold text-[#0f172a]">
-                  ₹{Number(b.value).toLocaleString("en-IN")}
-                </span>
-                <div
-                  className="w-full max-w-[100px] rounded-t-[8px] transition-all"
-                  style={{
-                    height: `${Math.max(8, (b.value / maxRev) * 100)}%`,
-                    backgroundColor: b.color,
-                  }}
-                />
-                <span className="text-[11px] text-[#64748b] text-center">{b.label}</span>
-              </div>
-            ))}
-          </div>
+        <div className="lg:col-span-7">
+          <MetricBarChart
+            title="Platform Revenue (Registration Fees & Platform Charges)"
+            items={revBars}
+            loading={loading}
+            formatValue={(v) => `₹${Number(v).toLocaleString("en-IN")}`}
+          />
         </div>
 
         <div className="lg:col-span-5">
