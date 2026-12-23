@@ -7,8 +7,6 @@ import { sendPasswordResetEmail, getBaseUrl } from "@/lib/mail";
 import { forgotPasswordSchema } from "@/lib/validators/auth";
 import { parseWithSchema } from "@/lib/validators/parse";
 
-// Link get Localhost currently but then our domain policykart.in will come from .env file 
-
 export async function POST(request) {
   let body;
   try {
@@ -71,7 +69,7 @@ export async function POST(request) {
   await query(
     `UPDATE users
         SET reset_token_hash = $1,
-            reset_expires_at = NOW() + INTERVAL '30 minutes',
+            reset_expires_at = NOW() + INTERVAL '10 minutes',
             updated_at = NOW()
       WHERE id = $2`,
     [tokenHash, user.id]

@@ -66,6 +66,7 @@ export async function POST(request) {
 
   // Input Validators ZOD
   const parsed = parseWithSchema(resetPasswordSchema, body);
+
   if (!parsed.success) {
     return fail(parsed.message, 400);
   }
