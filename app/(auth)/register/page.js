@@ -34,7 +34,7 @@ export default function AgentRegisterPage() {
         if (Array.isArray(d.companies)) setCompanies(d.companies);
         if (d.registrationFee) setRegFee(d.registrationFee);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   function toggleCompany(id) {
@@ -67,14 +67,14 @@ export default function AgentRegisterPage() {
   function handleAutofill() {
     const rand = Math.floor(1000 + Math.random() * 9000);
     setName("Rohan Sharma");
-    setEmail(`rohan.sharma${rand}@agency.com`);
+    setEmail(`vatsal${rand}@gmail.com`);
     setMobile(`98${Math.floor(10000000 + Math.random() * 89999999)}`);
     setLicenseNo(`IRDAI-AGT-${rand}1`);
-    setAgencyName("Sharma FinServe Advisory");
-    setAddress("304, Titanium Business Park, SG Highway, Ahmedabad - 380054");
-    setPassword("Agent@123");
+    setAgencyName("MeDKart GIC");
+    setAddress("SG Highway, Ahmedabad - 380054");
+    setPassword("vatsal");
     const demoCompanies = {};
-    companies.slice(0, 2).forEach((c, idx) => {
+    companies.slice(0, 1).forEach((c, idx) => {
       demoCompanies[c.id] = `PK-${c.id}-${rand + idx}`;
     });
     setSelectedCompanies(demoCompanies);
@@ -322,11 +322,10 @@ export default function AgentRegisterPage() {
                   return (
                     <div
                       key={c.id}
-                      className={`rounded-[12px] border p-3.5 transition ${
-                        checked
+                      className={`rounded-[12px] border p-3.5 transition ${checked
                           ? "border-[#0f766e] bg-[#f0fdfa]/50 ring-2 ring-[#0f766e]/15"
                           : "border-[#e2e8f0] bg-white hover:border-[#cbd5e1]"
-                      }`}
+                        }`}
                     >
                       <label className="flex items-start gap-2.5 cursor-pointer">
                         <input
