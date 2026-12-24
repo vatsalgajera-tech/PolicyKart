@@ -70,16 +70,6 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <select
-            className="pk-input bg-white text-xs"
-            value={range}
-            onChange={(e) => setRange(e.target.value)}
-          >
-            <option value="all">Period: All Time</option>
-            <option value="7d">Last 7 Days</option>
-            <option value="30d">Last 30 Days</option>
-            <option value="90d">Last 90 Days</option>
-          </select>
           <button
             type="button"
             onClick={loadDashboard}

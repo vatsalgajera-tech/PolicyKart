@@ -56,38 +56,14 @@ export default function AgentDashboardPage() {
   return (
     <div className="max-w-[1520px] mx-auto space-y-5">
       {/* Header Row */}
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#0f172a]">Agent Dashboard</h1>
-          <p className="text-xs text-[#64748b] mt-1">
-            Overview of your active clients, policies sold, and commission earnings.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            className="pk-input bg-white text-xs"
-            value={range}
-            onChange={(e) => {
-              setLoading(true);
-              setRange(e.target.value);
-            }}
-          >
-            <option value="all">Date Range: All Time</option>
-            <option value="7d">Last 7 Days</option>
-            <option value="30d">Last 30 Days</option>
-            <option value="90d">Last 90 Days</option>
-          </select>
-          <Link href="/agent/customers" className="pk-btn pk-btn-outline-primary px-3.5 py-2 text-xs">
-            + Add Customer
-          </Link>
-          <Link href="/agent/control-panel" className="pk-btn pk-btn-primary px-3.5 py-2 text-xs">
-            New Policy Link
-          </Link>
-        </div>
+      <div>
+        <h1 className="text-xl font-bold text-[#0f172a]">Agent Dashboard</h1>
+        <p className="text-xs text-[#64748b] mt-1">
+          Overview of your active clients, policies sold, and commission earnings.
+        </p>
       </div>
 
-      {/* 7 Stat Cards */}
+      {/* 7 Stat Cards + Quick Actions Card */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Link href="/agent/customers" className="pk-card pk-stat-card p-4 block">
           <div className="text-xs text-[#64748b]">Customers</div>
@@ -121,6 +97,23 @@ export default function AgentDashboardPage() {
             ₹{Number(s.netEarnings || 0).toLocaleString("en-IN")}
           </div>
         </Link>
+        <div className="pk-card p-4 flex flex-col justify-between gap-2">
+          <div className="text-xs text-[#64748b]">Quick Actions</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/agent/customers"
+              className="pk-btn pk-btn-outline-primary flex-1 px-2.5 py-1.5 text-xs"
+            >
+              + Add Customer
+            </Link>
+            <Link
+              href="/agent/control-panel"
+              className="pk-btn pk-btn-primary flex-1 px-2.5 py-1.5 text-xs"
+            >
+              New Policy Link
+            </Link>
+          </div>
+        </div>
       </div>
 
       {/* Charts Row */}
