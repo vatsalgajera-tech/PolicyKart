@@ -38,7 +38,7 @@ export default function AdminCategoriesPage() {
   const [saving, setSaving] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
 
-  const { pagedItems: pagedCategories, paginationProps } = usePagination(categories, 10);
+  const { pagedItems: pagedCategories, paginationProps } = usePagination(categories, 6);
 
   async function loadCategories() {
     setLoading(true);
@@ -218,8 +218,8 @@ export default function AdminCategoriesPage() {
                     })
                   }
                   className={`pk-btn pk-btn-sm px-3 cursor-pointer ${cat.is_active
-                      ? "border border-[#f59e0b] text-[#d97706] hover:bg-[#fffbeb]"
-                      : "border border-[#0f766e] text-[#0f766e] hover:bg-[#f0fdfa]"
+                    ? "border border-[#f59e0b] text-[#d97706] hover:bg-[#fffbeb]"
+                    : "border border-[#0f766e] text-[#0f766e] hover:bg-[#f0fdfa]"
                     }`}
                 >
                   {cat.is_active ? "Deactivate" : "Activate"}
