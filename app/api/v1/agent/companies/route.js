@@ -19,32 +19,36 @@ export async function GET() {
 
     const [myRes, availRes] = await Promise.all([
       query(
-        `SELECT
-           c.id,
-           c.name,
-           c.short_code,
-           c.irdai_reg_no,
-           c.insurance_types,
-           ac.agent_code,
-           ac.status AS partnership_status,
-           ac.reject_reason,
-           COALESCE(
-             (SELECT COUNT(*)::int
-              FROM policies p
-              JOIN categories cat ON cat.id = p.category_id
-              WHERE p.company_id = c.id
-                AND p.status = 'active'
-                AND p.deleted_at IS NULL
-                AND cat.is_active = true),
-             0
-           ) AS active_policies_count
-         FROM agent_companies ac
+        `SELECT c.id,
+       c.name,
+       c.short_code,
+       c.irdai_reg_no,
+       c.insurance_types,
+       ac.agent_code,
+       ac.status AS partnership_status,
+       ac.reject_reason,
+       count(p.company_id)     AS active_policies_count
+FROM agent_companies ac
          JOIN companies c ON c.id = ac.company_id
-         WHERE ac.agent_id = $1
-           AND ac.deleted_at IS NULL
-           AND c.is_active = true
-           AND c.deleted_at IS NULL
-         ORDER BY c.id ASC`,
+         JOIN policies p ON p.company_id = c.id
+         JOIN categories cat ON cat.id = p.category_id
+WHERE p.company_id = c.id
+  AND p.status = 'active'
+  AND p.deleted_at IS NULL
+  AND cat.is_active = true
+  AND ac.agent_id = $1
+  AND ac.deleted_at IS NULL
+  AND c.is_active = true
+  AND c.deleted_at IS NULL
+GROUP BY p.company_id,c.id,
+       c.name,
+       c.short_code,
+       c.irdai_reg_no,
+       c.insurance_types,
+       ac.agent_code,
+       ac.status,
+       ac.reject_reason
+ORDER BY c.id ASC`,
         [agent.id]
       ),
       query(
@@ -52,7 +56,7 @@ export async function GET() {
          FROM companies
          WHERE is_active = true
            AND deleted_at IS NULL
-           AND id NOT IN (
+           AND id N OT IN (
              SELECT company_id FROM agent_companies
              WHERE agent_id = $1 AND status IN ('approved', 'pending') AND deleted_at IS NULL
            )
