@@ -45,7 +45,7 @@ LEFT JOIN (
     GROUP BY p.company_id
 ) pc
     ON pc.company_id = c.id
-WHERE ac.agent_id = 223
+WHERE ac.agent_id = $1
   AND ac.deleted_at IS NULL
   AND c.is_active = TRUE
   AND c.deleted_at IS NULL
@@ -57,7 +57,7 @@ ORDER BY c.id ASC;`,
          FROM companies
          WHERE is_active = true
            AND deleted_at IS NULL
-           AND id N OT IN (
+           AND id NOT IN (
              SELECT company_id FROM agent_companies
              WHERE agent_id = $1 AND status IN ('approved', 'pending') AND deleted_at IS NULL
            )
