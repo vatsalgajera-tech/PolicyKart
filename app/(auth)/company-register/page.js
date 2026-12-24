@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Footer from "@/components/layout/Footer";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 
 export default function CompanyRegisterPage() {
@@ -66,7 +65,7 @@ export default function CompanyRegisterPage() {
 
   function handleAutofill() {
     const rand = Math.floor(100 + Math.random() * 900);
-    setLegalName(`Suraksha General Insurance Ltd. (${rand})`);
+    setLegalName(`MedKart General Insurance Ltd. (${rand})`);
     setName(`Suraksha Insurance ${rand}`);
     setShortCode(`SGI${rand}`);
     setWebsite("https://suraksha.example.com");
@@ -75,11 +74,11 @@ export default function CompanyRegisterPage() {
     setEmail(`partners${rand}@suraksha.example.com`);
     setMobile(`98${Math.floor(10000000 + Math.random() * 89999999)}`);
     setTollFree("1800-209-1234");
-    setPassword("Company@123");
-    setConfirmPassword("Company@123");
+    setPassword("vatsal");
+    setConfirmPassword("vatsal");
     setSigName("Rajeev Verma");
     setSigDesig("Chief Compliance Officer");
-    setSigEmail(`rajeev${rand}@suraksha.example.com`);
+    setSigEmail(`vatsal${rand}@gmail.com`);
     setSigMobile("9820011223");
     setRegAddr1("12th Floor, One BKC, Bandra Kurla Complex");
     setCity("Mumbai");
