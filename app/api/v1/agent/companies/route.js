@@ -19,36 +19,37 @@ export async function GET() {
 
     const [myRes, availRes] = await Promise.all([
       query(
-        `SELECT c.id,
-       c.name,
-       c.short_code,
-       c.irdai_reg_no,
-       c.insurance_types,
-       ac.agent_code,
-       ac.status AS partnership_status,
-       ac.reject_reason,
-       count(p.company_id)     AS active_policies_count
+        `SELECT
+    c.id,
+    c.name,
+    c.short_code,
+    c.irdai_reg_no,
+    c.insurance_types,
+    ac.agent_code,
+    ac.status AS partnership_status,
+    ac.reject_reason,
+    COALESCE(pc.active_policies_count, 0) AS active_policies_count
 FROM agent_companies ac
-         JOIN companies c ON c.id = ac.company_id
-         JOIN policies p ON p.company_id = c.id
-         JOIN categories cat ON cat.id = p.category_id
-WHERE p.company_id = c.id
-  AND p.status = 'active'
-  AND p.deleted_at IS NULL
-  AND cat.is_active = true
-  AND ac.agent_id = $1
+JOIN companies c
+    ON c.id = ac.company_id
+LEFT JOIN (
+    SELECT
+        p.company_id,
+        COUNT(*)::INT AS active_policies_count
+    FROM policies p
+    JOIN categories cat
+        ON cat.id = p.category_id
+    WHERE p.status = 'active'
+      AND p.deleted_at IS NULL
+      AND cat.is_active = TRUE
+    GROUP BY p.company_id
+) pc
+    ON pc.company_id = c.id
+WHERE ac.agent_id = 223
   AND ac.deleted_at IS NULL
-  AND c.is_active = true
+  AND c.is_active = TRUE
   AND c.deleted_at IS NULL
-GROUP BY p.company_id,c.id,
-       c.name,
-       c.short_code,
-       c.irdai_reg_no,
-       c.insurance_types,
-       ac.agent_code,
-       ac.status,
-       ac.reject_reason
-ORDER BY c.id ASC`,
+ORDER BY c.id ASC;`,
         [agent.id]
       ),
       query(
