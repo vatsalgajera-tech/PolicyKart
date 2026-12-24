@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { normalizeCategoryType } from "@/lib/eligibility";
+import { getRequiredDocumentsForCategories } from "@/lib/documents";
 
 function getInitialProposal(customer, selectedPolicies) {
   const req = customer?.requirements || {};
@@ -135,7 +136,15 @@ function getInitialProposal(customer, selectedPolicies) {
   };
 }
 
-function FileUploadField({ label, docType, token, uploadedDoc, onUpload, accept = ".pdf,.jpg,.jpeg,.png" }) {
+function FileUploadField({
+  label,
+  docType,
+  docCategory = "Common",
+  token,
+  uploadedDoc,
+  onUpload,
+  accept = ".pdf,.jpg,.jpeg,.png",
+}) {
   const [uploading, setUploading] = useState(false);
 
   async function handleFileChange(e) {
@@ -153,6 +162,7 @@ function FileUploadField({ label, docType, token, uploadedDoc, onUpload, accept 
         onUpload(docType, {
           documentId: data.documentId,
           documentType: docType,
+          category: docCategory,
           filePath: data.filePath,
           fileName: data.fileName,
         });
@@ -204,14 +214,10 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
 
   const [activeCat, setActiveCat] = useState(() => categoryGroups[0]?.category || "Health");
 
-  const requiredDocs = useMemo(() => {
-    const list = ["Photo", "Signature", "ID Proof", "Address Proof", "Cancelled Cheque"];
-    const hasVehicle = categoryGroups.some((g) => g.category === "Vehicle");
-    if (hasVehicle) {
-      list.push("RC Book", "Driving License", "Vehicle 4-Side Photos");
-    }
-    return list;
-  }, [categoryGroups]);
+  const requiredDocs = useMemo(
+    () => getRequiredDocumentsForCategories(categoryGroups.map((g) => g.category)),
+    [categoryGroups]
+  );
 
   const missingRequiredDocs = useMemo(
     () => requiredDocs.filter((doc) => !docsMap[doc]),
@@ -602,10 +608,10 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
                   <option>Aadhaar Card</option><option>Passport</option><option>Utility Bill</option>
                 </select>
               </div>
-              <FileUploadField label="Photo (JPG/PNG) *" docType="Photo" token={token} uploadedDoc={docsMap.Photo} onUpload={handleDocUpload} accept=".jpg,.jpeg,.png" />
-              <FileUploadField label="Signature (JPG/PNG) *" docType="Signature" token={token} uploadedDoc={docsMap.Signature} onUpload={handleDocUpload} accept=".jpg,.jpeg,.png" />
-              <FileUploadField label="ID proof file (PDF/JPG/PNG) *" docType="ID Proof" token={token} uploadedDoc={docsMap["ID Proof"]} onUpload={handleDocUpload} />
-              <FileUploadField label="Address proof file (PDF/JPG/PNG) *" docType="Address Proof" token={token} uploadedDoc={docsMap["Address Proof"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Photo (JPG/PNG) *" docType="Photo" docCategory="Common" token={token} uploadedDoc={docsMap.Photo} onUpload={handleDocUpload} accept=".jpg,.jpeg,.png" />
+              <FileUploadField label="Signature (JPG/PNG) *" docType="Signature" docCategory="Common" token={token} uploadedDoc={docsMap.Signature} onUpload={handleDocUpload} accept=".jpg,.jpeg,.png" />
+              <FileUploadField label="ID proof file (PDF/JPG/PNG) *" docType="ID Proof" docCategory="Common" token={token} uploadedDoc={docsMap["ID Proof"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Address proof file (PDF/JPG/PNG) *" docType="Address Proof" docCategory="Common" token={token} uploadedDoc={docsMap["Address Proof"]} onUpload={handleDocUpload} />
             </div>
           </div>
 
@@ -672,7 +678,7 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
                 <label className="block font-semibold text-[#334155] mb-1">UPI ID</label>
                 <input className="pk-input w-full" placeholder="name@bank" value={form.upiId} onChange={(e) => setForm({ ...form, upiId: e.target.value })} />
               </div>
-              <FileUploadField label="Cancelled cheque (PDF/JPG/PNG) *" docType="Cancelled Cheque" token={token} uploadedDoc={docsMap["Cancelled Cheque"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Cancelled cheque (PDF/JPG/PNG) *" docType="Cancelled Cheque" docCategory="Common" token={token} uploadedDoc={docsMap["Cancelled Cheque"]} onUpload={handleDocUpload} />
             </div>
           </div>
 
@@ -908,9 +914,9 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
           <div className="pk-card p-5 space-y-3">
             <h3 className="font-bold text-[#0f172a]">Health Insurance — History, Consent &amp; Documents</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <FileUploadField label="Previous policy copy (PDF/JPG/PNG)" docType="Previous Policy Copy" token={token} uploadedDoc={docsMap["Previous Policy Copy"]} onUpload={handleDocUpload} />
-              <FileUploadField label="Medical reports (PDF/JPG/PNG)" docType="Medical Reports" token={token} uploadedDoc={docsMap["Medical Reports"]} onUpload={handleDocUpload} />
-              <FileUploadField label="Discharge summary (PDF/JPG/PNG)" docType="Discharge Summary" token={token} uploadedDoc={docsMap["Discharge Summary"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Previous policy copy (PDF/JPG/PNG)" docType="Previous Policy Copy" docCategory="Health" token={token} uploadedDoc={docsMap["Previous Policy Copy"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Medical reports (PDF/JPG/PNG)" docType="Medical Reports" docCategory="Health" token={token} uploadedDoc={docsMap["Medical Reports"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Discharge summary (PDF/JPG/PNG)" docType="Discharge Summary" docCategory="Health" token={token} uploadedDoc={docsMap["Discharge Summary"]} onUpload={handleDocUpload} />
             </div>
           </div>
         </div>
@@ -963,9 +969,9 @@ export default function ProposalFormStep({ token, customer, selectedPolicies, on
                   <option>0%</option><option>20%</option><option>25%</option><option>35%</option><option>45%</option><option>50%</option>
                 </select>
               </div>
-              <FileUploadField label="RC Book Copy (PDF/JPG/PNG) *" docType="RC Book" token={token} uploadedDoc={docsMap["RC Book"]} onUpload={handleDocUpload} />
-              <FileUploadField label="Driving License (PDF/JPG/PNG) *" docType="Driving License" token={token} uploadedDoc={docsMap["Driving License"]} onUpload={handleDocUpload} />
-              <FileUploadField label="4-Side Vehicle Photos (JPG/PNG) *" docType="Vehicle 4-Side Photos" token={token} uploadedDoc={docsMap["Vehicle 4-Side Photos"]} onUpload={handleDocUpload} />
+              <FileUploadField label="RC Book Copy (PDF/JPG/PNG) *" docType="RC Book" docCategory="Vehicle" token={token} uploadedDoc={docsMap["RC Book"]} onUpload={handleDocUpload} />
+              <FileUploadField label="Driving License (PDF/JPG/PNG) *" docType="Driving License" docCategory="Vehicle" token={token} uploadedDoc={docsMap["Driving License"]} onUpload={handleDocUpload} />
+              <FileUploadField label="4-Side Vehicle Photos (JPG/PNG) *" docType="Vehicle 4-Side Photos" docCategory="Vehicle" token={token} uploadedDoc={docsMap["Vehicle 4-Side Photos"]} onUpload={handleDocUpload} />
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { CUSTOMER_STATUS_META } from "@/lib/statuses";
+import { getPlatformCategoryLabels, normalizeCategoryType } from "@/lib/eligibility";
 import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 const EMPTY_FORM = {
@@ -25,10 +26,16 @@ const EMPTY_FORM = {
   notes: "",
 };
 
-const INSURANCE_OPTIONS = [
-  { key: "Life", label: "Life", desc: "Term & protection" },
-  { key: "Vehicle", label: "Vehicle", desc: "Car, bike & EV" },
-  { key: "Health", label: "Health", desc: "Medical & family" },
+const DEFAULT_CATEGORY_DESCRIPTIONS = {
+  Life: "Term & protection",
+  Vehicle: "Car, bike & EV",
+  Health: "Medical & family",
+};
+
+const DEFAULT_INSURANCE_OPTIONS = [
+  { key: "Life", label: "Life", desc: DEFAULT_CATEGORY_DESCRIPTIONS.Life },
+  { key: "Vehicle", label: "Vehicle", desc: DEFAULT_CATEGORY_DESCRIPTIONS.Vehicle },
+  { key: "Health", label: "Health", desc: DEFAULT_CATEGORY_DESCRIPTIONS.Health },
 ];
 
 function StatusBadge({ status }) {
@@ -39,9 +46,11 @@ function StatusBadge({ status }) {
 
 export default function AgentCustomersPage() {
   const [customers, setCustomers] = useState([]);
+  const [dbCategories, setDbCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("All");
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
@@ -56,6 +65,7 @@ export default function AgentCustomersPage() {
       const res = await fetch("/api/v1/agent/customers");
       const d = await res.json();
       if (Array.isArray(d.customers)) setCustomers(d.customers);
+      if (Array.isArray(d.categories)) setDbCategories(d.categories);
     } finally {
       setLoading(false);
     }
@@ -66,8 +76,12 @@ export default function AgentCustomersPage() {
     fetch("/api/v1/agent/customers")
       .then((r) => r.json())
       .then((d) => {
-        if (active && Array.isArray(d.customers)) {
+        if (!active) return;
+        if (Array.isArray(d.customers)) {
           setCustomers(d.customers);
+        }
+        if (Array.isArray(d.categories)) {
+          setDbCategories(d.categories);
         }
       })
       .finally(() => {
@@ -78,9 +92,33 @@ export default function AgentCustomersPage() {
     };
   }, []);
 
+  const insuranceOptions = useMemo(() => {
+    if (dbCategories.length === 0) return DEFAULT_INSURANCE_OPTIONS;
+    const seen = new Set();
+    const list = [];
+    for (const cat of dbCategories) {
+      const key = getPlatformCategoryLabels([cat])[0];
+      if (!key || seen.has(key.toLowerCase())) continue;
+      seen.add(key.toLowerCase());
+      list.push({
+        key,
+        label: key,
+        desc: DEFAULT_CATEGORY_DESCRIPTIONS[key] || cat.description || `${key} coverage`,
+      });
+    }
+    return list;
+  }, [dbCategories]);
+
   const filtered = useMemo(() => {
     return customers.filter((c) => {
       if (statusFilter !== "All" && c.status !== statusFilter) return false;
+      if (typeFilter !== "All") {
+        const types = Array.isArray(c.requirements?.types) ? c.requirements.types : [];
+        const hasType = types.some(
+          (t) => normalizeCategoryType(t).toLowerCase() === typeFilter.toLowerCase()
+        );
+        if (!hasType) return false;
+      }
       const q = search.trim().toLowerCase();
       if (!q) return true;
       return (
@@ -90,13 +128,16 @@ export default function AgentCustomersPage() {
         c.user_code?.toLowerCase().includes(q)
       );
     });
-  }, [customers, search, statusFilter]);
+  }, [customers, search, statusFilter, typeFilter]);
 
   const { pagedItems: pagedCustomers, paginationProps } = usePagination(filtered);
 
   function openAdd() {
     setEditingCustomer(null);
-    setForm(EMPTY_FORM);
+    setForm({
+      ...EMPTY_FORM,
+      types: insuranceOptions.map((o) => o.key),
+    });
     setError("");
     setModalOpen(true);
   }
@@ -137,7 +178,7 @@ export default function AgentCustomersPage() {
       gender: "Male",
       city: "Mumbai",
       income: "600000",
-      types: ["Life", "Health"],
+      types: insuranceOptions.slice(0, 2).map((o) => o.key),
       membersCount: "1",
       hasPed: false,
       occupation: "Salaried",
@@ -240,6 +281,18 @@ export default function AgentCustomersPage() {
             <option value="Policies Applied">Policies Applied</option>
             <option value="Active Policyholder">Active Policyholder</option>
           </select>
+          <select
+            className="pk-input bg-white text-xs"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+          >
+            <option value="All">All Types</option>
+            {insuranceOptions.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
           <input
             className="pk-input text-xs bg-white w-full sm:w-52"
             placeholder="Search name, mobile, email..."
@@ -250,6 +303,7 @@ export default function AgentCustomersPage() {
             type="button"
             onClick={() => {
               setStatusFilter("All");
+              setTypeFilter("All");
               setSearch("");
             }}
             className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f8fafc] text-[#475569] px-3 py-2 text-xs cursor-pointer"
@@ -535,7 +589,7 @@ export default function AgentCustomersPage() {
                   2. Required Insurance Type(s) *
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {INSURANCE_OPTIONS.map((opt) => {
+                  {insuranceOptions.map((opt) => {
                     const selected = form.types.includes(opt.key);
                     return (
                       <button

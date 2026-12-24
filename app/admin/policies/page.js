@@ -28,8 +28,10 @@ export default function AdminPoliciesPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [editingMeta, setEditingMeta] = useState({ rules: {}, details: {} });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [pageError, setPageError] = useState("");
   const [confirmState, setConfirmState] = useState(null);
 
   const [form, setForm] = useState({
@@ -94,7 +96,9 @@ export default function AdminPoliciesPage() {
 
   function openAdd() {
     setEditingId(null);
+    setEditingMeta({ rules: {}, details: {} });
     setFormError("");
+    setPageError("");
     setForm({
       company_id: companies[0]?.id ? String(companies[0].id) : "",
       category_id: categories[0]?.id ? String(categories[0].id) : "",
@@ -118,7 +122,10 @@ export default function AdminPoliciesPage() {
   function openEdit(p, duplicate = false) {
     setEditingId(duplicate ? null : p.id);
     setFormError("");
+    setPageError("");
     const rules = p.eligibility_rules || {};
+    const details = p.product_details || {};
+    setEditingMeta({ rules, details });
     setForm({
       company_id: String(p.company_id),
       category_id: String(p.category_id),
@@ -141,27 +148,37 @@ export default function AdminPoliciesPage() {
 
   async function handleSave(e) {
     e.preventDefault();
+    if (!form.company_id) {
+      setFormError("Please select an active company.");
+      return;
+    }
+    if (!form.category_id) {
+      setFormError("Please select an active category.");
+      return;
+    }
     setSaving(true);
     setFormError("");
     try {
       const payload = {
         company_id: Number(form.company_id),
         category_id: Number(form.category_id),
-        name: form.name,
-        uin: form.uin,
+        name: form.name.trim(),
+        uin: form.uin.trim(),
         coverage: Number(form.coverage),
         premium: Number(form.premium),
         term_months: Number(form.term_months),
         commission_rate: Number(form.commission_rate),
         free_look_days: Number(form.free_look_days),
-        benefits: form.benefits,
-        exclusions: form.exclusions,
-        terms: form.terms,
+        benefits: form.benefits.trim(),
+        exclusions: form.exclusions.trim(),
+        terms: form.terms.trim(),
         eligibility_rules: {
+          ...editingMeta.rules,
           minAge: Number(form.minAge || 18),
           maxAge: Number(form.maxAge || 65),
           minIncome: Number(form.minIncome || 0),
         },
+        product_details: editingMeta.details || {},
       };
 
       const url = editingId ? `/api/v1/admin/policies/${editingId}` : "/api/v1/admin/policies";
@@ -184,12 +201,34 @@ export default function AdminPoliciesPage() {
   }
 
   async function toggleStatus(p) {
+    setPageError("");
     const nextStatus = p.status === "active" ? "disabled" : "active";
-    await fetch(`/api/v1/admin/policies/${p.id}`, {
+    const res = await fetch(`/api/v1/admin/policies/${p.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: nextStatus }),
     });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setPageError(data.message || "Failed to update policy status.");
+      return;
+    }
+    await loadData();
+  }
+
+  async function handleDelete(p) {
+    setPageError("");
+    const res = await fetch(`/api/v1/admin/policies/${p.id}`, {
+      method: "DELETE",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setPageError(data.message || "Failed to delete policy.");
+      return;
+    }
+    if (viewPolicy?.id === p.id) {
+      setViewPolicy(null);
+    }
     await loadData();
   }
 
@@ -269,6 +308,12 @@ export default function AdminPoliciesPage() {
           </button>
         </div>
       </div>
+
+      {pageError && (
+        <div className="bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-[9px] px-4 py-2.5 text-xs font-medium">
+          {pageError}
+        </div>
+      )}
 
       {/* Policies Table */}
       <div className="pk-card overflow-hidden">
@@ -383,6 +428,24 @@ export default function AdminPoliciesPage() {
                               }`}
                           >
                             {isActive ? "Disable" : "Enable"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmState({
+                                title: "Delete Policy",
+                                message: `Are you sure you want to delete "${p.name}"?`,
+                                confirmText: "Delete",
+                                variant: "danger",
+                                onConfirm: () => handleDelete(p),
+                              })
+                            }
+                            title="Delete Policy"
+                            className="pk-btn pk-btn-sm border border-[#fecaca] text-[#dc2626] hover:bg-[#fef2f2] px-2.5 cursor-pointer"
+                          >
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                            </svg>
                           </button>
                         </div>
                       </td>

@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import { filterDocumentsForCategory } from "@/lib/documents";
 import {
   customerApplicationPaySchema,
   customerApplicationReplySchema,
@@ -91,7 +92,7 @@ export async function GET() {
     const applications = appsRes.rows.map((a) => ({
       ...a,
       payable_amount: Number(a.premium_amount || 0) + Number(a.tax_fee_amount || 0),
-      documents: docsByApp.get(a.id) || [],
+      documents: filterDocumentsForCategory(docsByApp.get(a.id), a.category_name),
       queries: queriesByApp.get(a.id) || [],
       timeline: trackByApp.get(a.id) || [],
     }));

@@ -3,7 +3,11 @@ import bcrypt from "bcryptjs";
 import { query, withTransaction } from "@/lib/db";
 import { logEvent } from "@/lib/tracking";
 import { setAuthCookie, signToken } from "@/lib/auth";
-import { normalizeCategoryType } from "@/lib/eligibility";
+import {
+  buildApplicationFormData,
+  filterDocumentsForCategory,
+  getRequiredDocumentsForCategories,
+} from "@/lib/documents";
 import { linkSetPasswordSchema, linkSignInSchema } from "@/lib/validators/auth";
 import { saveProposalDraftSchema } from "@/lib/validators/application";
 import { parseWithSchema } from "@/lib/validators/parse";
@@ -183,7 +187,7 @@ export async function POST(req, { params }) {
     const { policyIds, formData, documents, paymentFrequency, continueToStep3 } = parsedDraft.data;
 
     const validPolRes = await query(
-      `SELECT p.id, p.coverage, p.premium, p.term_months, p.product_details, cat.name AS category_name
+      `SELECT p.id, p.name, p.coverage, p.premium, p.term_months, p.product_details, cat.name AS category_name
        FROM shared_link_policies slp
        JOIN policies p ON p.id = slp.policy_id
        JOIN categories cat ON cat.id = p.category_id
@@ -201,13 +205,9 @@ export async function POST(req, { params }) {
           .filter((d) => d && (d.documentId || d.filePath) && d.documentType)
           .map((d) => String(d.documentType))
       );
-      const requiredDocs = ["Photo", "Signature", "ID Proof", "Address Proof", "Cancelled Cheque"];
-      const hasVehicle = validPolRes.rows.some(
-        (p) => normalizeCategoryType(p.category_name) === "Vehicle"
+      const requiredDocs = getRequiredDocumentsForCategories(
+        validPolRes.rows.map((p) => p.category_name)
       );
-      if (hasVehicle) {
-        requiredDocs.push("RC Book", "Driving License", "Vehicle 4-Side Photos");
-      }
       const missingDocs = requiredDocs.filter((doc) => !uploadedTypes.has(doc));
       if (missingDocs.length > 0) {
         return NextResponse.json(
@@ -223,6 +223,7 @@ export async function POST(req, { params }) {
         const gstPercent = Number(p.product_details?.gstPercent ?? 18);
         const premiumAmt = Number(p.premium || 0);
         const taxFee = Math.round((premiumAmt * gstPercent) / 100);
+        const appFormData = buildApplicationFormData(formData, p);
         const ins = await client.query(
           `INSERT INTO applications (
              customer_id, agent_id, policy_id, shared_link_id, status,
@@ -235,7 +236,7 @@ export async function POST(req, { params }) {
             link.agent_id,
             p.id,
             link.id,
-            JSON.stringify(formData),
+            JSON.stringify(appFormData),
             Number(p.coverage || 0),
             premiumAmt,
             taxFee,
@@ -246,26 +247,39 @@ export async function POST(req, { params }) {
         const appRow = ins.rows[0];
         apps.push(appRow);
 
-        for (const doc of documents) {
+        const applicableDocs = filterDocumentsForCategory(documents, p.category_name);
+        for (const doc of applicableDocs) {
           if (doc?.documentId) {
-            await client.query(
+            const docId = Number(doc.documentId);
+            const claimed = await client.query(
               `UPDATE documents
-               SET application_id = COALESCE(application_id, $1), updated_at = NOW(), updated_by = $2
-               WHERE id = $3 AND owner_user_id = $2`,
-              [appRow.id, link.customer_id, Number(doc.documentId)]
+               SET application_id = $1, updated_at = NOW(), updated_by = $2
+               WHERE id = $3 AND owner_user_id = $2 AND application_id IS NULL AND deleted_at IS NULL
+               RETURNING id`,
+              [appRow.id, link.customer_id, docId]
             );
-            // If multiple policies were selected in one submission, clone metadata+binary for additional apps
-            await client.query(
-              `INSERT INTO documents (
-                 owner_user_id, application_id, document_type, file_path, file_name, mime_type, file_size, file_data,
-                 status, created_by, updated_by
-               )
-               SELECT owner_user_id, $1, document_type, file_path, file_name, mime_type, file_size, file_data,
-                      'pending', $2, $2
-               FROM documents
-               WHERE id = $3 AND application_id IS NOT NULL AND application_id <> $1`,
-              [appRow.id, link.customer_id, Number(doc.documentId)]
-            );
+            // If multiple policies of the same/overlapping category were selected, clone metadata+binary for additional apps
+            if (claimed.rowCount === 0) {
+              const cloned = await client.query(
+                `INSERT INTO documents (
+                   owner_user_id, application_id, document_type, file_path, file_name, mime_type, file_size, file_data,
+                   status, created_by, updated_by
+                 )
+                 SELECT owner_user_id, $1, document_type, file_path, file_name, mime_type, file_size, file_data,
+                        'pending', $2, $2
+                 FROM documents
+                 WHERE id = $3 AND owner_user_id = $2 AND application_id IS NOT NULL AND application_id <> $1 AND deleted_at IS NULL
+                 RETURNING id`,
+                [appRow.id, link.customer_id, docId]
+              );
+              const clonedId = cloned.rows[0]?.id;
+              if (clonedId) {
+                await client.query(
+                  `UPDATE documents SET file_path = $1 WHERE id = $2`,
+                  [`/api/v1/documents/${clonedId}`, clonedId]
+                );
+              }
+            }
           } else if (doc?.filePath && doc?.documentType) {
             await client.query(
               `INSERT INTO documents (owner_user_id, application_id, document_type, file_path, status, created_by, updated_by)

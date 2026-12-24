@@ -401,10 +401,10 @@ export default function CustomerPolicyLinkPage() {
               >
                 <span
                   className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${active
-                      ? "bg-[#0f766e] text-white"
-                      : completed
-                        ? "bg-[#10b981] text-white"
-                        : "bg-[#e2e8f0] text-[#475569]"
+                    ? "bg-[#0f766e] text-white"
+                    : completed
+                      ? "bg-[#10b981] text-white"
+                      : "bg-[#e2e8f0] text-[#475569]"
                     }`}
                 >
                   {completed && !active ? "✓" : s.num}
@@ -433,8 +433,8 @@ export default function CustomerPolicyLinkPage() {
                       type="button"
                       onClick={() => setCategoryFilter("All")}
                       className={`px-2.5 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${categoryFilter === "All"
-                          ? "bg-[#0f766e] text-white"
-                          : "text-[#475569] hover:bg-[#f8fafc]"
+                        ? "bg-[#0f766e] text-white"
+                        : "text-[#475569] hover:bg-[#f8fafc]"
                         }`}
                     >
                       All
@@ -445,8 +445,8 @@ export default function CustomerPolicyLinkPage() {
                         type="button"
                         onClick={() => setCategoryFilter(cat)}
                         className={`px-2.5 py-1 rounded-[7px] text-xs font-semibold cursor-pointer ${categoryFilter === cat
-                            ? "bg-[#0f766e] text-white"
-                            : "text-[#475569] hover:bg-[#f8fafc]"
+                          ? "bg-[#0f766e] text-white"
+                          : "text-[#475569] hover:bg-[#f8fafc]"
                           }`}
                       >
                         {cat}

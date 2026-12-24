@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "@/components/ui/ThemeToggle";
+import { getPlatformCategoryLabels } from "@/lib/eligibility";
 
 export default function CompanyRegisterPage() {
   const router = useRouter();
@@ -52,8 +53,13 @@ export default function CompanyRegisterPage() {
     fetch("/api/v1/public/company-register")
       .then((r) => r.json())
       .then((d) => {
-        if (Array.isArray(d.categories) && d.categories.length > 0) {
-          setCategories(d.categories.map((c) => c.name.replace(" Insurance", "")));
+        if (Array.isArray(d.categories)) {
+          const opts = getPlatformCategoryLabels(d.categories);
+          setCategories(opts);
+          setTypes((prev) => {
+            const valid = prev.filter((t) => opts.includes(t));
+            return valid.length > 0 ? valid : opts.slice(0, 2);
+          });
         }
       })
       .catch(() => { });

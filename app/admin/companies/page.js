@@ -3,18 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Pagination, { usePagination } from "@/components/ui/Pagination";
+import {
+  filterPlatformInsuranceTypes,
+  getPlatformCategoryLabels,
+} from "@/lib/eligibility";
 
 const TABS = ["All", "Active", "Deactivated", "Pending"];
-const INSURANCE_TYPE_OPTIONS = [
-  "Life",
-  "General",
-  "Health",
-  "Standalone Health",
-  "Vehicle",
-  "Crop/Agriculture",
-  "Pet",
-  "Other",
-];
 const FORM_TABS = [
   "1. Identity & IRDAI",
   "2. Legal, Tax & Address",
@@ -40,6 +34,7 @@ const EMPTY_FORM = {
   cin: "",
   pan: "",
   gst: "",
+  incorpDate: "",
   regAddr1: "",
   city: "Mumbai",
   regState: "Maharashtra",
@@ -53,6 +48,8 @@ const EMPTY_FORM = {
   grievEmail: "",
   sigName: "",
   sigDesig: "",
+  sigEmail: "",
+  sigMobile: "",
   csr: "",
   csrYear: "",
   solvency: "",
@@ -65,6 +62,8 @@ const EMPTY_FORM = {
   apiAvail: "No",
   apiUrl: "",
   verification_status: "verified",
+  is_active: true,
+  deactivation_reason: "",
   irdaiChecked: "Yes",
   riskFlag: "Low",
   adminRemarks: "",
@@ -87,7 +86,13 @@ export default function AdminCompaniesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [declAccepted, setDeclAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState("");
   const [confirmState, setConfirmState] = useState(null);
+
+  const platformCategoryOptions = useMemo(
+    () => getPlatformCategoryLabels(dbCategories),
+    [dbCategories]
+  );
 
   async function loadCompanies() {
     setLoading(true);
@@ -129,7 +134,13 @@ export default function AdminCompaniesPage() {
       const typeMatch =
         typeFilter === "all" ||
         (Array.isArray(c.insurance_types) &&
-          c.insurance_types.some((t) => t.toLowerCase().includes(typeFilter)));
+          c.insurance_types.some(
+            (t) =>
+              String(t || "")
+                .replace(/\s*Insurance$/i, "")
+                .trim()
+                .toLowerCase() === typeFilter
+          ));
 
       const q = search.trim().toLowerCase();
       if (!q) return tabMatch && typeMatch;
@@ -147,10 +158,14 @@ export default function AdminCompaniesPage() {
 
   function openAdd() {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm({
+      ...EMPTY_FORM,
+      insurance_types: platformCategoryOptions.slice(0, 2),
+    });
     setDeclAccepted(false);
     setFormTab(0);
     setError("");
+    setModalError("");
     setModalOpen(true);
   }
 
@@ -164,14 +179,15 @@ export default function AdminCompaniesPage() {
       estYear: "2008",
       companyType: "Private",
       website: "https://bharatsuraksha.example.com",
-      description: "IRDAI-licensed insurer offering Life, Health, and Vehicle protection.",
-      insurance_types: ["Life", "Health", "Vehicle"],
+      description: "IRDAI-licensed insurer offering protection across platform insurance categories.",
+      insurance_types: platformCategoryOptions,
       irdai_reg_no: `IRDAI-${rand}`,
       irdaiClass: "General",
       irdaiStatus: "Active",
       cin: `U66010MH2008PLC${rand}123`,
       pan: `AAACB${rand}1A`,
       gst: `27AAACB${rand}1A1Z5`,
+      incorpDate: "2008-04-15",
       regAddr1: "12th Floor, One BKC, Bandra Kurla Complex",
       city: "Mumbai",
       regState: "Maharashtra",
@@ -179,25 +195,36 @@ export default function AdminCompaniesPage() {
       contactEmail: `partners${rand}@bharatsuraksha.example.com`,
       contactPhone: "022-66123456",
       tollFree: "1800-209-1234",
+      claimsPhone: "1800-209-5678",
       claimsEmail: `claims${rand}@bharatsuraksha.example.com`,
       grievName: "Suresh Kulkarni",
       grievEmail: `grievance${rand}@bharatsuraksha.example.com`,
       sigName: "Rajeev Verma",
       sigDesig: "Chief Compliance Officer",
+      sigEmail: `compliance${rand}@bharatsuraksha.example.com`,
+      sigMobile: "9820011223",
       csr: "98.4%",
+      csrYear: "FY 2024-25",
       solvency: "1.92",
+      hospitals: "12,500+",
+      garages: "7,800+",
       bankName: "HDFC Bank",
       bankIfsc: "HDFC0000001",
       verification_status: "verified",
+      is_active: true,
       riskFlag: "Low",
     });
     setDeclAccepted(true);
-    setError("");
+    setModalError("");
   }
 
   function openEdit(c) {
     const det = c.details || {};
     const con = c.contact || {};
+    const normalizedTypes = filterPlatformInsuranceTypes(
+      c.insurance_types,
+      platformCategoryOptions
+    );
     setEditingId(c.id);
     setForm({
       ...EMPTY_FORM,
@@ -208,7 +235,7 @@ export default function AdminCompaniesPage() {
       companyType: det.companyType || "Private",
       website: con.website || det.website || "",
       description: det.description || "",
-      insurance_types: Array.isArray(c.insurance_types) ? c.insurance_types : [],
+      insurance_types: normalizedTypes,
       irdai_reg_no: c.irdai_reg_no || "",
       irdaiClass: det.irdaiClass || "Life",
       irdaiStatus: det.irdaiStatus || "Active",
@@ -217,6 +244,7 @@ export default function AdminCompaniesPage() {
       cin: det.cin || "",
       pan: det.pan || "",
       gst: det.gst || "",
+      incorpDate: det.incorpDate || "",
       regAddr1: det.regAddr1 || "",
       city: det.city || "Mumbai",
       regState: det.regState || "Maharashtra",
@@ -230,6 +258,8 @@ export default function AdminCompaniesPage() {
       grievEmail: con.grievEmail || "",
       sigName: det.sigName || "",
       sigDesig: det.sigDesig || "",
+      sigEmail: det.sigEmail || "",
+      sigMobile: det.sigMobile || "",
       csr: det.csr || "",
       csrYear: det.csrYear || "",
       solvency: det.solvency || "",
@@ -242,12 +272,16 @@ export default function AdminCompaniesPage() {
       apiAvail: det.apiAvail || "No",
       apiUrl: det.apiUrl || "",
       verification_status: c.verification_status || "verified",
+      is_active: Boolean(c.is_active),
+      deactivation_reason: c.deactivation_reason || "",
       irdaiChecked: det.irdaiChecked || "Yes",
       riskFlag: det.riskFlag || "Low",
       adminRemarks: det.adminRemarks || "",
     });
+    setDeclAccepted(true);
     setFormTab(0);
     setError("");
+    setModalError("");
     setModalOpen(true);
   }
 
@@ -265,66 +299,88 @@ export default function AdminCompaniesPage() {
 
   async function handleSave(e) {
     e.preventDefault();
+    if (!form.name.trim()) {
+      setFormTab(0);
+      setModalError("Brand / Display Name is required.");
+      return;
+    }
+    if (!form.short_code.trim()) {
+      setFormTab(0);
+      setModalError("Short Code is required.");
+      return;
+    }
+    if (!form.irdai_reg_no.trim()) {
+      setFormTab(0);
+      setModalError("IRDAI Registration Number is required.");
+      return;
+    }
     if (form.insurance_types.length === 0) {
-      setError("Select at least one insurance type.");
+      setFormTab(0);
+      setModalError("Select at least one insurance type.");
       return;
     }
     if (!declAccepted) {
-      setError("Please accept the declaration before saving.");
+      setFormTab(4);
+      setModalError("Please accept the declaration before saving.");
       return;
     }
     setSaving(true);
-    setError("");
+    setModalError("");
     try {
+      const isVerified = form.verification_status === "verified";
       const payload = {
-        name: form.name,
-        short_code: form.short_code,
-        irdai_reg_no: form.irdai_reg_no,
+        name: form.name.trim(),
+        short_code: form.short_code.trim().toUpperCase(),
+        irdai_reg_no: form.irdai_reg_no.trim(),
         insurance_types: form.insurance_types,
         verification_status: form.verification_status,
-        is_active: form.verification_status === "verified",
+        is_active: isVerified ? Boolean(form.is_active) : false,
+        deactivation_reason: form.deactivation_reason.trim() || null,
         contact: {
-          email: form.contactEmail,
-          phone: form.contactPhone,
-          tollFree: form.tollFree,
-          claimsPhone: form.claimsPhone,
-          claimsEmail: form.claimsEmail,
-          grievName: form.grievName,
-          grievEmail: form.grievEmail,
-          website: form.website,
+          email: form.contactEmail.trim(),
+          phone: form.contactPhone.trim(),
+          tollFree: form.tollFree.trim(),
+          claimsPhone: form.claimsPhone.trim(),
+          claimsEmail: form.claimsEmail.trim(),
+          grievName: form.grievName.trim(),
+          grievEmail: form.grievEmail.trim(),
+          website: form.website.trim(),
         },
         details: {
-          legalName: form.legalName,
-          estYear: form.estYear,
+          legalName: form.legalName.trim(),
+          estYear: form.estYear.trim(),
           companyType: form.companyType,
-          description: form.description,
+          description: form.description.trim(),
           irdaiClass: form.irdaiClass,
           irdaiStatus: form.irdaiStatus,
           irdaiDate: form.irdaiDate,
           irdaiValidTill: form.irdaiValidTill,
-          cin: form.cin,
-          pan: form.pan,
-          gst: form.gst,
-          regAddr1: form.regAddr1,
-          city: form.city,
-          regState: form.regState,
-          regPin: form.regPin,
-          sigName: form.sigName,
-          sigDesig: form.sigDesig,
-          csr: form.csr,
-          csrYear: form.csrYear,
-          solvency: form.solvency,
-          hospitals: form.hospitals,
-          garages: form.garages,
+          cin: form.cin.trim().toUpperCase(),
+          pan: form.pan.trim().toUpperCase(),
+          gst: form.gst.trim().toUpperCase(),
+          incorpDate: form.incorpDate,
+          regAddr1: form.regAddr1.trim(),
+          city: form.city.trim(),
+          regState: form.regState.trim(),
+          regPin: form.regPin.trim(),
+          sigName: form.sigName.trim(),
+          sigDesig: form.sigDesig.trim(),
+          sigEmail: form.sigEmail.trim(),
+          sigMobile: form.sigMobile.trim(),
+          csr: form.csr.trim(),
+          csrYear: form.csrYear.trim(),
+          solvency: form.solvency.trim(),
+          hospitals: form.hospitals.trim(),
+          garages: form.garages.trim(),
           tieUp: form.tieUp,
           payoutFreq: form.payoutFreq,
-          bankName: form.bankName,
-          bankIfsc: form.bankIfsc,
+          bankName: form.bankName.trim(),
+          bankIfsc: form.bankIfsc.trim().toUpperCase(),
           apiAvail: form.apiAvail,
-          apiUrl: form.apiUrl,
+          apiUrl: form.apiUrl.trim(),
           irdaiChecked: form.irdaiChecked,
           riskFlag: form.riskFlag,
-          adminRemarks: form.adminRemarks,
+          adminRemarks: form.adminRemarks.trim(),
         },
       };
 
@@ -337,7 +393,7 @@ export default function AdminCompaniesPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message || "Failed to save company.");
+        setModalError(data.message || "Failed to save company.");
         return;
       }
       setModalOpen(false);
@@ -403,9 +459,11 @@ export default function AdminCompaniesPage() {
               onChange={(e) => setTypeFilter(e.target.value)}
             >
               <option value="all">All Types</option>
-              <option value="life">Life</option>
-              <option value="vehicle">Vehicle</option>
-              <option value="health">Health</option>
+              {platformCategoryOptions.map((opt) => (
+                <option key={opt} value={opt.toLowerCase()}>
+                  {opt}
+                </option>
+              ))}
             </select>
           </div>
           <div>
@@ -708,7 +766,18 @@ export default function AdminCompaniesPage() {
                 </div>
               </div>
             </div>
-            <div className="flex justify-end px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
+            <div className="flex justify-end gap-2 px-6 py-3.5 border-t border-[#e2e8f0] bg-[#f8fafc]">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewData.company;
+                  setViewData(null);
+                  openEdit(target);
+                }}
+                className="pk-btn pk-btn-outline-primary px-4 py-2 text-xs cursor-pointer"
+              >
+                Edit Company
+              </button>
               <button
                 type="button"
                 onClick={() => setViewData(null)}
@@ -761,7 +830,7 @@ export default function AdminCompaniesPage() {
               ))}
             </div>
 
-            <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-4 text-sm">
+            <form onSubmit={handleSave} noValidate className="p-6 overflow-y-auto space-y-4 text-sm">
               {formTab === 0 && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -771,17 +840,41 @@ export default function AdminCompaniesPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#1e293b] mb-1">Brand / Display Name *</label>
-                      <input className="pk-input w-full" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+                      <input className="pk-input w-full" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#1e293b] mb-1">Short Code *</label>
-                      <input className="pk-input w-full" placeholder="e.g. LIC, HDFC" value={form.short_code} onChange={(e) => setForm({ ...form, short_code: e.target.value.toUpperCase() })} required />
+                      <input className="pk-input w-full" placeholder="e.g. LIC, HDFC" value={form.short_code} onChange={(e) => setForm({ ...form, short_code: e.target.value.toUpperCase() })} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-[#1e293b] mb-1">IRDAI Registration Number *</label>
-                      <input className="pk-input w-full" placeholder="e.g. IRDAI-512" value={form.irdai_reg_no} onChange={(e) => setForm({ ...form, irdai_reg_no: e.target.value })} required />
+                      <input className="pk-input w-full" placeholder="e.g. IRDAI-512" value={form.irdai_reg_no} onChange={(e) => setForm({ ...form, irdai_reg_no: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1e293b] mb-1">IRDAI Class</label>
+                      <select className="pk-input w-full bg-white" value={form.irdaiClass} onChange={(e) => setForm({ ...form, irdaiClass: e.target.value })}>
+                        <option>Life</option><option>General</option><option>Health</option><option>Reinsurance</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1e293b] mb-1">IRDAI License Status</label>
+                      <select className="pk-input w-full bg-white" value={form.irdaiStatus} onChange={(e) => setForm({ ...form, irdaiStatus: e.target.value })}>
+                        <option>Active</option><option>Suspended</option><option>Expired</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1e293b] mb-1">IRDAI Reg. Date</label>
+                      <input type="date" className="pk-input w-full" value={form.irdaiDate} onChange={(e) => setForm({ ...form, irdaiDate: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1e293b] mb-1">IRDAI Valid Till</label>
+                      <input type="date" className="pk-input w-full" value={form.irdaiValidTill} onChange={(e) => setForm({ ...form, irdaiValidTill: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1e293b] mb-1">Established Year</label>
+                      <input className="pk-input w-full" placeholder="e.g. 2001" value={form.estYear} onChange={(e) => setForm({ ...form, estYear: e.target.value })} />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#1e293b] mb-1">Company Type</label>
@@ -789,34 +882,47 @@ export default function AdminCompaniesPage() {
                         <option>Private</option><option>Public</option><option>Government</option><option>Foreign</option>
                       </select>
                     </div>
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="block text-xs font-semibold text-[#1e293b] mb-1">Website URL</label>
-                      <input type="url" className="pk-input w-full" placeholder="https://..." value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+                      <input type="text" className="pk-input w-full" placeholder="https://..." value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
                     </div>
                   </div>
                   <div>
+                    <label className="block text-xs font-semibold text-[#1e293b] mb-1">About Company</label>
+                    <textarea rows={2} className="pk-input w-full" placeholder="Brief insurer overview..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                  </div>
+                  <div>
                     <label className="block text-xs font-semibold text-[#1e293b] mb-1.5">Insurance Types *</label>
-                    <div className="flex flex-wrap gap-3">
-                      {(dbCategories.length > 0
-                        ? dbCategories.map((cat) => cat.name.replace(" Insurance", ""))
-                        : INSURANCE_TYPE_OPTIONS
-                      ).map((t) => (
-                        <label key={t} className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
-                          <input type="checkbox" checked={form.insurance_types.includes(t)} onChange={() => toggleType(t)} className="accent-[#0f766e]" />
-                          <span>{t}</span>
-                        </label>
-                      ))}
-                    </div>
+                    {platformCategoryOptions.length === 0 ? (
+                      <p className="text-xs text-[#64748b]">
+                        No active categories found on the platform. Add a category first.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-3">
+                        {platformCategoryOptions.map((t) => (
+                          <label key={t} className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={form.insurance_types.includes(t)}
+                              onChange={() => toggleType(t)}
+                              className="accent-[#0f766e]"
+                            />
+                            <span>{t}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
               {formTab === 1 && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div><label className="block text-xs font-semibold mb-1">CIN</label><input className="pk-input w-full" value={form.cin} onChange={(e) => setForm({ ...form, cin: e.target.value })} /></div>
-                  <div><label className="block text-xs font-semibold mb-1">PAN</label><input className="pk-input w-full" value={form.pan} onChange={(e) => setForm({ ...form, pan: e.target.value })} /></div>
-                  <div><label className="block text-xs font-semibold mb-1">GST Number</label><input className="pk-input w-full" value={form.gst} onChange={(e) => setForm({ ...form, gst: e.target.value })} /></div>
-                  <div className="sm:col-span-3"><label className="block text-xs font-semibold mb-1">Registered Address</label><input className="pk-input w-full" value={form.regAddr1} onChange={(e) => setForm({ ...form, regAddr1: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">CIN</label><input className="pk-input w-full uppercase" value={form.cin} onChange={(e) => setForm({ ...form, cin: e.target.value.toUpperCase() })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">PAN</label><input className="pk-input w-full uppercase" value={form.pan} onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">GST Number</label><input className="pk-input w-full uppercase" value={form.gst} onChange={(e) => setForm({ ...form, gst: e.target.value.toUpperCase() })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Incorporation Date</label><input type="date" className="pk-input w-full" value={form.incorpDate} onChange={(e) => setForm({ ...form, incorpDate: e.target.value })} /></div>
+                  <div className="sm:col-span-2"><label className="block text-xs font-semibold mb-1">Registered Address</label><input className="pk-input w-full" value={form.regAddr1} onChange={(e) => setForm({ ...form, regAddr1: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">City</label><input className="pk-input w-full" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">State</label><input className="pk-input w-full" value={form.regState} onChange={(e) => setForm({ ...form, regState: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">PIN Code</label><input className="pk-input w-full" value={form.regPin} onChange={(e) => setForm({ ...form, regPin: e.target.value })} /></div>
@@ -828,19 +934,30 @@ export default function AdminCompaniesPage() {
                   <div><label className="block text-xs font-semibold mb-1">Company Email</label><input type="email" className="pk-input w-full" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">Company Phone</label><input className="pk-input w-full" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">Toll-Free</label><input className="pk-input w-full" value={form.tollFree} onChange={(e) => setForm({ ...form, tollFree: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Claims Phone</label><input className="pk-input w-full" value={form.claimsPhone} onChange={(e) => setForm({ ...form, claimsPhone: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">Claims Email</label><input type="email" className="pk-input w-full" value={form.claimsEmail} onChange={(e) => setForm({ ...form, claimsEmail: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">Grievance Officer</label><input className="pk-input w-full" value={form.grievName} onChange={(e) => setForm({ ...form, grievName: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">Grievance Email</label><input type="email" className="pk-input w-full" value={form.grievEmail} onChange={(e) => setForm({ ...form, grievEmail: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Signatory Name</label><input className="pk-input w-full" value={form.sigName} onChange={(e) => setForm({ ...form, sigName: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Signatory Designation</label><input className="pk-input w-full" value={form.sigDesig} onChange={(e) => setForm({ ...form, sigDesig: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Signatory Email</label><input type="email" className="pk-input w-full" value={form.sigEmail} onChange={(e) => setForm({ ...form, sigEmail: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Signatory Mobile</label><input className="pk-input w-full" value={form.sigMobile} onChange={(e) => setForm({ ...form, sigMobile: e.target.value })} /></div>
                 </div>
               )}
 
               {formTab === 3 && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div><label className="block text-xs font-semibold mb-1">Claim Settlement Ratio (%)</label><input className="pk-input w-full" placeholder="98.6%" value={form.csr} onChange={(e) => setForm({ ...form, csr: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">CSR Financial Year</label><input className="pk-input w-full" placeholder="FY 2024-25" value={form.csrYear} onChange={(e) => setForm({ ...form, csrYear: e.target.value })} /></div>
                   <div><label className="block text-xs font-semibold mb-1">Solvency Ratio</label><input className="pk-input w-full" placeholder="1.85" value={form.solvency} onChange={(e) => setForm({ ...form, solvency: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Network Hospitals</label><input className="pk-input w-full" placeholder="e.g. 12,000+" value={form.hospitals} onChange={(e) => setForm({ ...form, hospitals: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Network Garages</label><input className="pk-input w-full" placeholder="e.g. 7,500+" value={form.garages} onChange={(e) => setForm({ ...form, garages: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">Tie-up Mode</label><select className="pk-input w-full bg-white" value={form.tieUp} onChange={(e) => setForm({ ...form, tieUp: e.target.value })}><option>Direct</option><option>Broker</option><option>Corporate Agent</option></select></div>
                   <div><label className="block text-xs font-semibold mb-1">Payout Frequency</label><select className="pk-input w-full bg-white" value={form.payoutFreq} onChange={(e) => setForm({ ...form, payoutFreq: e.target.value })}><option>Monthly</option><option>Fortnightly</option><option>Weekly</option></select></div>
                   <div><label className="block text-xs font-semibold mb-1">Bank Name</label><input className="pk-input w-full" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} /></div>
-                  <div><label className="block text-xs font-semibold mb-1">IFSC Code</label><input className="pk-input w-full" value={form.bankIfsc} onChange={(e) => setForm({ ...form, bankIfsc: e.target.value })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">IFSC Code</label><input className="pk-input w-full uppercase" value={form.bankIfsc} onChange={(e) => setForm({ ...form, bankIfsc: e.target.value.toUpperCase() })} /></div>
+                  <div><label className="block text-xs font-semibold mb-1">API Integration</label><select className="pk-input w-full bg-white" value={form.apiAvail} onChange={(e) => setForm({ ...form, apiAvail: e.target.value })}><option>No</option><option>Yes</option></select></div>
+                  <div className="sm:col-span-2"><label className="block text-xs font-semibold mb-1">API Endpoint URL</label><input className="pk-input w-full" placeholder="https://api..." value={form.apiUrl} onChange={(e) => setForm({ ...form, apiUrl: e.target.value })} /></div>
                 </div>
               )}
 
@@ -849,10 +966,40 @@ export default function AdminCompaniesPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-xs font-semibold mb-1">Verification Status *</label>
-                      <select className="pk-input w-full bg-white" value={form.verification_status} onChange={(e) => setForm({ ...form, verification_status: e.target.value })}>
+                      <select
+                        className="pk-input w-full bg-white"
+                        value={form.verification_status}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            verification_status: e.target.value,
+                            is_active: e.target.value === "verified" ? form.is_active : false,
+                          })
+                        }
+                      >
                         <option value="verified">Verified</option>
+                        <option value="under_review">Under Review</option>
                         <option value="pending">Pending</option>
+                        <option value="suspended">Suspended</option>
                         <option value="rejected">Rejected</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Active Status</label>
+                      <select
+                        className="pk-input w-full bg-white disabled:opacity-60"
+                        value={form.verification_status === "verified" && form.is_active ? "active" : "inactive"}
+                        disabled={form.verification_status !== "verified"}
+                        onChange={(e) => setForm({ ...form, is_active: e.target.value === "active" })}
+                      >
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">IRDAI Registry Checked</label>
+                      <select className="pk-input w-full bg-white" value={form.irdaiChecked} onChange={(e) => setForm({ ...form, irdaiChecked: e.target.value })}>
+                        <option>Yes</option><option>No</option>
                       </select>
                     </div>
                     <div>
@@ -860,6 +1007,10 @@ export default function AdminCompaniesPage() {
                       <select className="pk-input w-full bg-white" value={form.riskFlag} onChange={(e) => setForm({ ...form, riskFlag: e.target.value })}>
                         <option>Low</option><option>Medium</option><option>High</option>
                       </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold mb-1">Deactivation / Rejection Reason</label>
+                      <input className="pk-input w-full" placeholder="Optional reason if inactive or rejected" value={form.deactivation_reason} onChange={(e) => setForm({ ...form, deactivation_reason: e.target.value })} />
                     </div>
                     <div className="sm:col-span-3">
                       <label className="block text-xs font-semibold mb-1">Internal Remarks</label>
@@ -873,12 +1024,17 @@ export default function AdminCompaniesPage() {
                       checked={declAccepted}
                       onChange={(e) => setDeclAccepted(e.target.checked)}
                       className="mt-0.5 w-4 h-4 rounded border-[#cbd5e1] accent-[#0f766e]"
-                      required
                     />
                     <span>
                       I hereby declare that all statutory, IRDAI registration, financial, and compliance details provided are true and accurate.
                     </span>
                   </label>
+                </div>
+              )}
+
+              {modalError && (
+                <div className="bg-[#fef2f2] border border-[#fecaca] text-[#991b1b] rounded-[9px] px-3.5 py-2.5 text-xs font-medium">
+                  {modalError}
                 </div>
               )}
 

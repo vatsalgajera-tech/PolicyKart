@@ -12,51 +12,59 @@ export async function GET() {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const res = await query(
-      `SELECT
-         u.id,
-         u.user_code,
-         u.name,
-         u.email,
-         u.mobile,
-         u.basic_details,
-         cir.requirements,
-         cir.created_at,
-         EXISTS(
-           SELECT 1 FROM applications a
-           WHERE a.customer_id = u.id AND a.agent_id = $1 AND a.status = 'approved' AND a.deleted_at IS NULL
-         ) AS has_active_policy,
-         EXISTS(
-           SELECT 1 FROM applications a
-           WHERE a.customer_id = u.id AND a.agent_id = $1 AND a.deleted_at IS NULL
-         ) AS has_application,
-         EXISTS(
-           SELECT 1 FROM shared_links sl
-           WHERE sl.customer_id = u.id AND sl.agent_id = $1 AND sl.opened_at IS NOT NULL AND sl.deleted_at IS NULL
-         ) AS has_opened_link,
-         EXISTS(
-           SELECT 1 FROM shared_links sl
-           WHERE sl.customer_id = u.id
-             AND sl.agent_id = $1
-             AND sl.deleted_at IS NULL
-             AND (sl.expires_at IS NULL OR sl.expires_at > NOW())
-         ) AS has_sent_link,
-         EXISTS(
-           SELECT 1 FROM shared_links sl
-           WHERE sl.customer_id = u.id
-             AND sl.agent_id = $1
-             AND sl.deleted_at IS NULL
-             AND sl.expires_at IS NOT NULL
-             AND sl.expires_at <= NOW()
-         ) AS has_expired_link
-       FROM customer_insure_require cir
-       JOIN users u ON u.id = cir.customer_user_id
-       WHERE cir.agent_user_id = $1
-         AND cir.deleted_at IS NULL
-         AND u.deleted_at IS NULL
-       ORDER BY cir.updated_at DESC`,
-      [agent.id]
-    );
+    const [res, catRes] = await Promise.all([
+      query(
+        `SELECT
+           u.id,
+           u.user_code,
+           u.name,
+           u.email,
+           u.mobile,
+           u.basic_details,
+           cir.requirements,
+           cir.created_at,
+           EXISTS(
+             SELECT 1 FROM applications a
+             WHERE a.customer_id = u.id AND a.agent_id = $1 AND a.status = 'approved' AND a.deleted_at IS NULL
+           ) AS has_active_policy,
+           EXISTS(
+             SELECT 1 FROM applications a
+             WHERE a.customer_id = u.id AND a.agent_id = $1 AND a.deleted_at IS NULL
+           ) AS has_application,
+           EXISTS(
+             SELECT 1 FROM shared_links sl
+             WHERE sl.customer_id = u.id AND sl.agent_id = $1 AND sl.opened_at IS NOT NULL AND sl.deleted_at IS NULL
+           ) AS has_opened_link,
+           EXISTS(
+             SELECT 1 FROM shared_links sl
+             WHERE sl.customer_id = u.id
+               AND sl.agent_id = $1
+               AND sl.deleted_at IS NULL
+               AND (sl.expires_at IS NULL OR sl.expires_at > NOW())
+           ) AS has_sent_link,
+           EXISTS(
+             SELECT 1 FROM shared_links sl
+             WHERE sl.customer_id = u.id
+               AND sl.agent_id = $1
+               AND sl.deleted_at IS NULL
+               AND sl.expires_at IS NOT NULL
+               AND sl.expires_at <= NOW()
+           ) AS has_expired_link
+         FROM customer_insure_require cir
+         JOIN users u ON u.id = cir.customer_user_id
+         WHERE cir.agent_user_id = $1
+           AND cir.deleted_at IS NULL
+           AND u.deleted_at IS NULL
+         ORDER BY cir.updated_at DESC`,
+        [agent.id]
+      ),
+      query(
+        `SELECT id, name, description
+         FROM categories
+         WHERE is_active = true AND deleted_at IS NULL
+         ORDER BY id ASC`
+      ),
+    ]);
 
     const customers = res.rows.map((c) => {
       let status = "New Customer";
@@ -68,7 +76,7 @@ export async function GET() {
       return { ...c, status };
     });
 
-    return NextResponse.json({ customers });
+    return NextResponse.json({ customers, categories: catRes.rows });
   } catch (err) {
     console.error("agent/customers GET error:", err);
     return NextResponse.json({ message: "Failed to load customers" }, { status: 500 });

@@ -13,7 +13,7 @@ export async function GET() {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const [custRes, polRes, linksRes] = await Promise.all([
+    const [custRes, polRes, linksRes, catRes] = await Promise.all([
       query(
         // Customer details
         `SELECT u.id, u.user_code, u.name, u.email, u.mobile, u.basic_details, cir.requirements
@@ -61,12 +61,19 @@ export async function GET() {
          ORDER BY sl.id DESC`,
         [agent.id]
       ),
+      query(
+        `SELECT id, name
+         FROM categories
+         WHERE is_active = true AND deleted_at IS NULL
+         ORDER BY id ASC`
+      ),
     ]);
 
     return NextResponse.json({
       customers: custRes.rows,
       policies: polRes.rows,
       links: linksRes.rows,
+      categories: catRes.rows,
     });
   } catch (err) {
     console.error("agent/links GET error:", err);

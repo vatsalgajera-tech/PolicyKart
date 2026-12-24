@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isDocumentAllowedForCategory } from "@/lib/documents";
+
+function filterReportDocs(rows) {
+  return rows.filter((d) => {
+    if (!d.application_id || d.claim_id || !d.category_name) return true;
+    return isDocumentAllowedForCategory(d, d.category_name);
+  });
+}
 
 export async function GET() {
   try {
@@ -77,9 +85,13 @@ export async function GET() {
         ),
         query(
           `SELECT d.id, d.document_type, d.file_name, d.mime_type, d.file_size, d.file_path, d.status, d.created_at,
-                  u.name AS owner_name, d.application_id, (d.file_data IS NOT NULL) AS has_binary
+                  u.name AS owner_name, d.application_id, d.claim_id, (d.file_data IS NOT NULL) AS has_binary,
+                  cat.name AS category_name
            FROM documents d
            JOIN users u ON u.id = d.owner_user_id
+           LEFT JOIN applications a ON a.id = d.application_id
+           LEFT JOIN policies p ON p.id = a.policy_id
+           LEFT JOIN categories cat ON cat.id = p.category_id
            WHERE d.deleted_at IS NULL
            ORDER BY d.id DESC`
         ),
@@ -98,7 +110,7 @@ export async function GET() {
           { key: "commissions", title: "Revenue & Commissions", description: "Gross commission, platform charge, GST, TDS & net agent earnings.", rows: commRes.rows },
         ],
         receipts: paymentsRes.rows.filter((p) => p.status === "success"),
-        documents: docsRes.rows,
+        documents: filterReportDocs(docsRes.rows),
       });
     }
 
@@ -164,9 +176,12 @@ export async function GET() {
           ),
           query(
             `SELECT d.id, d.document_type, d.file_name, d.mime_type, d.file_size, d.file_path, d.status, d.created_at,
-                    cu.name AS owner_name, d.application_id, (d.file_data IS NOT NULL) AS has_binary
+                    cu.name AS owner_name, d.application_id, d.claim_id, (d.file_data IS NOT NULL) AS has_binary,
+                    cat.name AS category_name
              FROM documents d
              JOIN applications a ON a.id = d.application_id
+             JOIN policies p ON p.id = a.policy_id
+             JOIN categories cat ON cat.id = p.category_id
              JOIN users cu ON cu.id = d.owner_user_id
              WHERE a.agent_id = $1 AND d.deleted_at IS NULL
              ORDER BY d.id DESC`,
@@ -185,7 +200,7 @@ export async function GET() {
           { key: "payments", title: "Payments Data", description: "Customer premium payments & registration fee transactions.", rows: paymentsRes.rows },
         ],
         receipts: paymentsRes.rows.filter((p) => p.status === "success"),
-        documents: docsRes.rows,
+        documents: filterReportDocs(docsRes.rows),
       });
     }
 
@@ -233,8 +248,12 @@ export async function GET() {
       ),
       query(
         `SELECT d.id, d.document_type, d.file_name, d.mime_type, d.file_size, d.file_path, d.status, d.created_at,
-                $2::text AS owner_name, d.application_id, (d.file_data IS NOT NULL) AS has_binary
+                $2::text AS owner_name, d.application_id, d.claim_id, (d.file_data IS NOT NULL) AS has_binary,
+                cat.name AS category_name
          FROM documents d
+         LEFT JOIN applications a ON a.id = d.application_id
+         LEFT JOIN policies p ON p.id = a.policy_id
+         LEFT JOIN categories cat ON cat.id = p.category_id
          WHERE d.owner_user_id = $1 AND d.deleted_at IS NULL
          ORDER BY d.id DESC`,
         [user.id, user.name]
@@ -265,7 +284,7 @@ export async function GET() {
       ],
       certificates: certsRes.rows,
       receipts: paymentsRes.rows.filter((p) => p.status === "success"),
-      documents: docsRes.rows,
+      documents: filterReportDocs(docsRes.rows),
     });
   } catch (err) {
     console.error("reports GET error:", err);

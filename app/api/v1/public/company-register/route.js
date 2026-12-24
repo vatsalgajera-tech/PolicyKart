@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { query } from "@/lib/db";
+import { filterPlatformInsuranceTypes } from "@/lib/eligibility";
 import { companyRegisterSchema } from "@/lib/validators/auth";
 import { parseWithSchema } from "@/lib/validators/parse";
 
@@ -57,6 +58,17 @@ export async function POST(req) {
     const v = parsed.data;
     const finalName = v.name || v.legalName;
 
+    const catRes = await query(
+      `SELECT name FROM categories WHERE is_active = true AND deleted_at IS NULL`
+    );
+    const validTypes = filterPlatformInsuranceTypes(v.insuranceTypes, catRes.rows);
+    if (validTypes.length === 0) {
+      return NextResponse.json(
+        { message: "Please select at least one active platform insurance category." },
+        { status: 400 }
+      );
+    }
+
     const passwordHash = await bcrypt.hash(v.password, 10);
 
     const contact = {
@@ -100,7 +112,7 @@ export async function POST(req) {
         finalName,
         v.shortCode,
         v.irdaiRegNo,
-        JSON.stringify(v.insuranceTypes),
+        JSON.stringify(validTypes),
         JSON.stringify(contact),
         JSON.stringify(details),
       ]

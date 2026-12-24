@@ -5,6 +5,7 @@ import Pagination, { usePagination } from "@/components/ui/Pagination";
 
 export default function AgentPoliciesPage() {
   const [policies, setPolicies] = useState([]);
+  const [dbCategories, setDbCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [companyFilter, setCompanyFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -15,6 +16,7 @@ export default function AgentPoliciesPage() {
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d.policies)) setPolicies(d.policies);
+        if (Array.isArray(d.categories)) setDbCategories(d.categories);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -27,9 +29,10 @@ export default function AgentPoliciesPage() {
 
   const categories = useMemo(() => {
     const map = new Map();
+    for (const cat of dbCategories) map.set(String(cat.id), cat.name);
     for (const p of policies) map.set(String(p.category_id), p.category_name);
     return Array.from(map.entries());
-  }, [policies]);
+  }, [dbCategories, policies]);
 
   const filtered = useMemo(() => {
     return policies.filter((p) => {

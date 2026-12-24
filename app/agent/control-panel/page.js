@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { evaluatePolicyEligibility } from "@/lib/eligibility";
+import { evaluatePolicyEligibility, getPlatformCategoryLabels } from "@/lib/eligibility";
 import SendPolicyEmailModal from "@/components/ui/SendPolicyEmailModal";
 
 function getDefaultExpiryDate(daysAhead = 7) {
@@ -33,10 +33,12 @@ function ControlPanelContent() {
 
   const [customers, setCustomers] = useState([]);
   const [policies, setPolicies] = useState([]);
+  const [dbCategories, setDbCategories] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [customerId, setCustomerId] = useState("");
   const [companyFilter, setCompanyFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [policySearch, setPolicySearch] = useState("");
   const [selectedPolicies, setSelectedPolicies] = useState([]);
   const [expiryDate, setExpiryDate] = useState(() => getDefaultExpiryDate(7));
@@ -59,6 +61,7 @@ function ControlPanelContent() {
 
       setCustomers(loadedCustomers);
       setPolicies(loadedPolicies);
+      if (Array.isArray(d.categories)) setDbCategories(d.categories);
 
       if (!preserveSelection || !customerId) {
         const target =
@@ -90,6 +93,7 @@ function ControlPanelContent() {
 
         setCustomers(loadedCustomers);
         setPolicies(loadedPolicies);
+        if (Array.isArray(d.categories)) setDbCategories(d.categories);
 
         const target =
           (queryCustomerId &&
@@ -147,11 +151,22 @@ function ControlPanelContent() {
     return Array.from(map.entries()).map(([id, name]) => ({ id: String(id), name }));
   }, [policies]);
 
-  // Apply company filter + search bar on eligible policies
+  const categoryOptions = useMemo(
+    () => getPlatformCategoryLabels(dbCategories),
+    [dbCategories]
+  );
+
+  // Apply company filter + category filter + search bar on eligible policies
   const visibleEligiblePolicies = useMemo(() => {
     const q = policySearch.trim().toLowerCase();
     return allEligiblePolicies.filter((p) => {
       if (companyFilter !== "all" && String(p.company_id) !== companyFilter) {
+        return false;
+      }
+      if (
+        categoryFilter !== "all" &&
+        p.evalResult.categoryLabel?.toLowerCase() !== categoryFilter.toLowerCase()
+      ) {
         return false;
       }
       if (!q) return true;
@@ -163,7 +178,7 @@ function ControlPanelContent() {
         p.evalResult.categoryLabel?.toLowerCase().includes(q)
       );
     });
-  }, [allEligiblePolicies, companyFilter, policySearch]);
+  }, [allEligiblePolicies, companyFilter, categoryFilter, policySearch]);
 
   function handleCustomerChange(newId) {
     setCustomerId(newId);
@@ -178,6 +193,7 @@ function ControlPanelContent() {
       setSelectedPolicies([]);
     }
     setCompanyFilter("all");
+    setCategoryFilter("all");
     setPolicySearch("");
     setShowFilteredOut(false);
     setGeneratedLink(null);
@@ -300,7 +316,7 @@ function ControlPanelContent() {
               />
             </div>
 
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-2">
               <label className="block text-xs font-semibold text-[#1e293b] mb-1">
                 Search Policies
               </label>
@@ -321,11 +337,29 @@ function ControlPanelContent() {
                 <input
                   type="text"
                   className="pk-input w-full bg-white text-xs !pl-9"
-                  placeholder="Search policy name, UIN, or company..."
+                  placeholder="Search policy, UIN..."
                   value={policySearch}
                   onChange={(e) => setPolicySearch(e.target.value)}
                 />
               </div>
+            </div>
+
+            <div className="lg:col-span-2">
+              <label className="block text-xs font-semibold text-[#1e293b] mb-1">
+                Category
+              </label>
+              <select
+                className="pk-input w-full bg-white text-xs"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+              >
+                <option value="all">All Categories</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="lg:col-span-3">
@@ -349,6 +383,7 @@ function ControlPanelContent() {
                   type="button"
                   onClick={() => {
                     setCompanyFilter("all");
+                    setCategoryFilter("all");
                     setPolicySearch("");
                   }}
                   className="pk-btn border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#475569] text-xs px-3 py-2 shrink-0 cursor-pointer"

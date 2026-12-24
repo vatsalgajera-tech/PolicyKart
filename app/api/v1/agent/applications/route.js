@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
 import { logEvent } from "@/lib/tracking";
+import { filterDocumentsForCategory } from "@/lib/documents";
 import { agentApplicationDecisionSchema } from "@/lib/validators/application";
 import { parseWithSchema } from "@/lib/validators/parse";
 
@@ -86,7 +87,7 @@ export async function GET() {
     const applications = appsRes.rows.map((a) => ({
       ...a,
       payable_amount: Number(a.premium_amount || 0) + Number(a.tax_fee_amount || 0),
-      documents: docsByApp.get(a.id) || [],
+      documents: filterDocumentsForCategory(docsByApp.get(a.id), a.category_name),
       queries: queriesByApp.get(a.id) || [],
       timeline: trackByApp.get(a.id) || [],
     }));
@@ -112,9 +113,10 @@ export async function PATCH(req) {
     const { applicationId, action, message, reason } = parsed.data;
 
     const appRes = await query(
-      `SELECT a.id, a.status, a.payment_id, p.commission_rate
+      `SELECT a.id, a.status, a.payment_id, p.commission_rate, cat.name AS category_name
        FROM applications a
        JOIN policies p ON p.id = a.policy_id
+       JOIN categories cat ON cat.id = p.category_id
        WHERE a.id = $1 AND a.agent_id = $2
        LIMIT 1`,
       [Number(applicationId), agent.id]
@@ -133,18 +135,19 @@ export async function PATCH(req) {
 
     if (action === "approve") {
       const docsRes = await query(
-        `SELECT id, status
+        `SELECT id, document_type, status
          FROM documents
          WHERE application_id = $1 AND claim_id IS NULL AND deleted_at IS NULL`,
         [app.id]
       );
-      if (docsRes.rows.length === 0) {
+      const relevantDocs = filterDocumentsForCategory(docsRes.rows, app.category_name);
+      if (relevantDocs.length === 0) {
         return NextResponse.json(
           { message: "At least one uploaded document must be verified before approving." },
           { status: 400 }
         );
       }
-      const unverified = docsRes.rows.filter((d) => d.status !== "approved");
+      const unverified = relevantDocs.filter((d) => d.status !== "approved");
       if (unverified.length > 0) {
         return NextResponse.json(
           { message: "All uploaded documents must be verified before approving this application." },

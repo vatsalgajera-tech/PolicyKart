@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { filterPlatformInsuranceTypes } from "@/lib/eligibility";
 import { createCompanySchema } from "@/lib/validators/catalog";
 import { parseWithSchema } from "@/lib/validators/parse";
 
@@ -70,6 +71,17 @@ export async function POST(req) {
 
     const active = verification_status === "verified" ? Boolean(is_active) : false;
 
+    const catRes = await query(
+      `SELECT name FROM categories WHERE is_active = true AND deleted_at IS NULL`
+    );
+    const validTypes = filterPlatformInsuranceTypes(insurance_types, catRes.rows);
+    if (validTypes.length === 0) {
+      return NextResponse.json(
+        { message: "Select at least one active platform insurance category." },
+        { status: 400 }
+      );
+    }
+
     const res = await query(
       `INSERT INTO companies (
         name, short_code, irdai_reg_no, insurance_types,
@@ -80,7 +92,7 @@ export async function POST(req) {
         String(name).trim(),
         short_code ? String(short_code).trim() : null,
         String(irdai_reg_no).trim(),
-        JSON.stringify(Array.isArray(insurance_types) ? insurance_types : []),
+        JSON.stringify(validTypes),
         verification_status,
         active,
         JSON.stringify(contact || {}),
@@ -91,6 +103,12 @@ export async function POST(req) {
 
     return NextResponse.json({ company: res.rows[0] }, { status: 201 });
   } catch (err) {
+    if (err?.code === "23505") {
+      return NextResponse.json(
+        { message: "A company with this short code or IRDAI registration number already exists." },
+        { status: 409 }
+      );
+    }
     console.error("admin/companies POST error:", err);
     return NextResponse.json({ message: "Failed to create company" }, { status: 500 });
   }

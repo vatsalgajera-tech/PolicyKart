@@ -74,6 +74,24 @@ export async function POST(req) {
       );
     }
 
+    const normalizedUin = String(b.uin).trim();
+    const uinCheck = await query(
+      `SELECT id, uin, deleted_at FROM policies WHERE LOWER(TRIM(uin)) = LOWER($1) LIMIT 1`,
+      [normalizedUin]
+    );
+    const existingUin = uinCheck.rows[0];
+    if (existingUin && !existingUin.deleted_at) {
+      return NextResponse.json(
+        { message: `A policy with IRDAI UIN "${normalizedUin}" already exists.` },
+        { status: 409 }
+      );
+    }
+    if (existingUin && existingUin.deleted_at) {
+      const suffix = `__DEL_${existingUin.id}`;
+      const archivedUin = `${String(existingUin.uin).slice(0, Math.max(0, 64 - suffix.length))}${suffix}`;
+      await query(`UPDATE policies SET uin = $1 WHERE id = $2`, [archivedUin, existingUin.id]);
+    }
+
     const res = await query(
       `INSERT INTO policies (
         company_id, category_id, uin, name, coverage, premium, term_months,
@@ -84,25 +102,37 @@ export async function POST(req) {
       [
         Number(b.company_id),
         Number(b.category_id),
-        String(b.uin).trim(),
+        normalizedUin,
         String(b.name).trim(),
         Number(b.coverage ?? 0),
         Number(b.premium ?? 0),
         Number(b.term_months ?? 12),
         Number(b.free_look_days ?? 15),
-        b.benefits || "Comprehensive coverage.",
-        b.exclusions || "Standard exclusions apply.",
-        b.terms || "Subject to IRDAI standard terms.",
+        b.benefits?.trim() || "Comprehensive coverage.",
+        b.exclusions?.trim() || "Standard exclusions apply.",
+        b.terms?.trim() || "Subject to IRDAI standard terms.",
         Number(b.commission_rate ?? 0),
         JSON.stringify(b.eligibility_rules || {}),
         JSON.stringify(b.product_details || {}),
-        b.brochure_path || `/brochures/${String(b.uin).trim()}.pdf`,
+        b.brochure_path || `/brochures/${normalizedUin}.pdf`,
         admin.id,
       ]
     );
 
     return NextResponse.json({ policy: res.rows[0] }, { status: 201 });
   } catch (err) {
+    if (err?.code === "23505") {
+      return NextResponse.json(
+        { message: "A policy with this IRDAI UIN already exists." },
+        { status: 409 }
+      );
+    }
+    if (err?.code === "22001" || err?.code === "23514") {
+      return NextResponse.json(
+        { message: "Invalid policy field length or numeric value." },
+        { status: 400 }
+      );
+    }
     console.error("admin/policies POST error:", err);
     return NextResponse.json({ message: "Failed to create policy" }, { status: 500 });
   }

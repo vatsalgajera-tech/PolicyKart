@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { getApiUser } from "@/lib/auth";
+import { filterPlatformInsuranceTypes } from "@/lib/eligibility";
 import { updateCompanySchema } from "@/lib/validators/catalog";
 import { positiveIdSchema } from "@/lib/validators/customer";
 import { parseWithSchema } from "@/lib/validators/parse";
@@ -69,6 +70,18 @@ export async function PATCH(req, context) {
     }
     const body = parsedBody.data;
 
+    const existingRes = await query(
+      `SELECT id, contact, details, verification_status, is_active
+       FROM companies
+       WHERE id = $1 AND deleted_at IS NULL
+       LIMIT 1`,
+      [companyId]
+    );
+    const existing = existingRes.rows[0];
+    if (!existing) {
+      return NextResponse.json({ message: "Company not found" }, { status: 404 });
+    }
+
     const fields = [];
     const values = [];
     let idx = 1;
@@ -86,27 +99,40 @@ export async function PATCH(req, context) {
       values.push(body.irdai_reg_no);
     }
     if (body.insurance_types !== undefined) {
+      const catRes = await query(
+        `SELECT name FROM categories WHERE is_active = true AND deleted_at IS NULL`
+      );
+      const validTypes = filterPlatformInsuranceTypes(body.insurance_types, catRes.rows);
+      if (validTypes.length === 0) {
+        return NextResponse.json(
+          { message: "Select at least one active platform insurance category." },
+          { status: 400 }
+        );
+      }
       fields.push(`insurance_types = $${idx++}`);
-      values.push(JSON.stringify(body.insurance_types));
+      values.push(JSON.stringify(validTypes));
     }
     if (body.contact !== undefined) {
+      const mergedContact = { ...(existing.contact || {}), ...(body.contact || {}) };
       fields.push(`contact = $${idx++}`);
-      values.push(JSON.stringify(body.contact || {}));
+      values.push(JSON.stringify(mergedContact));
     }
     if (body.details !== undefined) {
+      const mergedDetails = { ...(existing.details || {}), ...(body.details || {}) };
       fields.push(`details = $${idx++}`);
-      values.push(JSON.stringify(body.details || {}));
+      values.push(JSON.stringify(mergedDetails));
     }
     if (body.verification_status !== undefined) {
       fields.push(`verification_status = $${idx++}`);
       values.push(body.verification_status);
-      if (body.verification_status !== "verified") {
-        fields.push(`is_active = false`);
-      }
     }
-    if (body.is_active !== undefined) {
+    const nextIsActive =
+      body.verification_status !== undefined && body.verification_status !== "verified"
+        ? false
+        : body.is_active;
+    if (nextIsActive !== undefined) {
       fields.push(`is_active = $${idx++}`);
-      values.push(body.is_active);
+      values.push(nextIsActive);
     }
     if (body.deactivation_reason !== undefined) {
       fields.push(`deactivation_reason = $${idx++}`);
@@ -121,12 +147,12 @@ export async function PATCH(req, context) {
       values
     );
 
-    if (body.is_active === false) {
+    if (nextIsActive === false) {
       await query(
         `UPDATE policies SET status = 'disabled', updated_by = $1, updated_at = NOW() WHERE company_id = $2`,
         [admin.id, companyId]
       );
-    } else if (body.is_active === true) {
+    } else if (nextIsActive === true) {
       await query(
         `UPDATE policies SET status = 'active', updated_by = $1, updated_at = NOW() WHERE company_id = $2`,
         [admin.id, companyId]
@@ -135,6 +161,12 @@ export async function PATCH(req, context) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if (err?.code === "23505") {
+      return NextResponse.json(
+        { message: "A company with this short code or IRDAI registration number already exists." },
+        { status: 409 }
+      );
+    }
     console.error("admin/companies/[id] PATCH error:", err);
     return NextResponse.json({ message: "Failed to update company" }, { status: 500 });
   }
