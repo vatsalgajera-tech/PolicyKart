@@ -2808,7 +2808,7 @@ const CITIES = [
 
 const AGENT_DEFINITIONS = [
   // 24 APPROVED AGENTS
-  { name: "Aarav Kulkarni", agency: "Kulkarni Wealth & Risk Advisory", status: "approved" },
+  { name: "Aaraiv Kulkarni", agency: "Kulkarni Wealth & Risk Advisory", status: "approved" },
   { name: "Ananya Deshpande", agency: "Deshpande Insurance Consultants", status: "approved" },
   { name: "Rohan Chatterjee", agency: "Chatterjee FinProtect Partners", status: "approved" },
   { name: "Meera Subramanian", agency: "Subramanian Shield Advisory", status: "approved" },
@@ -3325,8 +3325,13 @@ function buildDetailedFormData(c, policy, catName, paymentFreq, appDate) {
       return docId;
     }
 
-    // 1. Seed 3 new categories (total 6)
-    for (const cat of NEW_CATEGORIES) {
+    // 1. Ensure base categories + 3 new categories (total 6)
+    const BASE_CATEGORIES = [
+      { name: "Life Insurance", description: "Term life, endowment, whole life, and ULIP protection plans." },
+      { name: "Vehicle Insurance", description: "Comprehensive and third-party motor cover for cars and two-wheelers." },
+      { name: "Health Insurance", description: "Individual and family floater hospitalization and critical illness plans." },
+    ];
+    for (const cat of [...BASE_CATEGORIES, ...NEW_CATEGORIES]) {
       const catCreatedAt = randomDateBetween(SEED_START, SEED_CATALOG_END);
       await client.query(
         `INSERT INTO categories (name, description, is_active, created_at, updated_at, created_by, updated_by)
@@ -3347,8 +3352,18 @@ function buildDetailedFormData(c, policy, catName, paymentFreq, appDate) {
     const categoryIdByName = new Map(allCatsRes.rows.map((r) => [r.name, r.id]));
     console.log(`Categories active (${allCatsRes.rows.length}):`, allCatsRes.rows.map((c) => c.name));
 
-    // 2. Seed 11 new detailed companies
-    for (const comp of NEW_COMPANIES) {
+    // 2. Ensure MedKart + 11 new detailed companies
+    const BASE_COMPANIES = [
+      {
+        name: "MedKart Health Insurance",
+        short_code: "Med",
+        irdai_reg_no: "IRDAI-101",
+        insurance_types: ["Health", "Personal Accident"],
+        contact: { email: "support@medkart.in", phone: "1800-102-6335" },
+        details: { headquarters: "Mumbai, Maharashtra" },
+      },
+    ];
+    for (const comp of [...BASE_COMPANIES, ...NEW_COMPANIES]) {
       const compCreatedAt = randomDateBetween(SEED_START, SEED_CATALOG_END);
       await client.query(
         `INSERT INTO companies (
