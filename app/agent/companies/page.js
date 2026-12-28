@@ -70,7 +70,7 @@ export default function AgentCompaniesPage() {
     });
   }, [companies, activeTab, search]);
 
-  const { pagedItems: pagedCompanies, paginationProps } = usePagination(filtered, 10);
+  const { pagedItems: pagedCompanies, paginationProps } = usePagination(filtered, 9);
 
   async function handleRequestSubmit(e) {
     e.preventDefault();
@@ -158,8 +158,8 @@ export default function AgentCompaniesPage() {
               st === "approved"
                 ? "bg-[#d1fae5] text-[#065f46] border border-[#a7f3d0]"
                 : st === "rejected"
-                ? "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]"
-                : "bg-[#f3e8ff] text-[#6b21a8] border border-[#d8b4fe]";
+                  ? "bg-[#fee2e2] text-[#991b1b] border border-[#fecaca]"
+                  : "bg-[#f3e8ff] text-[#6b21a8] border border-[#d8b4fe]";
             return (
               <div key={c.id} className="pk-card p-5 flex flex-col justify-between space-y-4">
                 <div>
